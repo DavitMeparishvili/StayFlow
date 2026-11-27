@@ -4,13 +4,13 @@ Bookify is a DDD + Clean Architecture reference application for apartment bookin
 
 ## Target framework and language
 
-- Read the declared `TargetFramework` / `LangVersion` from `src/*/*.csproj` and `Directory.Build.props` before choosing syntax. The repo is being migrated to the latest .NET; do not add `net8.0`-specific assumptions to new work.
+- Read the declared `TargetFramework` / `LangVersion` from `src/*/*.csproj` and `Directory.Build.props` before choosing syntax. All projects target `net11.0` (C# 15), pinned to SDK `11.0.100` by `global.json`; do not add `net8.0`-specific assumptions to new work.
 - Use only features the declared target supports. Never set `LangVersion=preview` or use preview features. Never lower the language version.
 - The build is analyzer-strict: `TreatWarningsAsErrors` and SonarAnalyzer are on. Keep it warning-free.
 
 ## Architecture (dependencies point inward)
 
-- **Bookify.Domain** — entities (private parameterless ctor for EF, private setters, static factories), value objects, `Result`/`Error`, domain events (`IDomainEvent`; target is a plain marker, currently `: INotification` until `/migrate-off-mediatr`), repository interfaces. `Result` is a class today; `/migrate-to-union-results` replaces it with a C# 15 union once the TFM is `net11.0`. No EF Core, Application, Infrastructure, or Api types. `MediatR.Contracts` is transitional only; do not add it to new projects.
+- **Bookify.Domain** — entities (private parameterless ctor for EF, private setters, static factories), value objects, `Result`/`Error`, domain events (`IDomainEvent`; target is a plain marker, currently `: INotification` until `/migrate-off-mediatr`), repository interfaces. `Result` is a class today; `/migrate-to-union-results` replaces it with a C# 15 union now that the TFM is `net11.0`. No EF Core, Application, Infrastructure, or Api types. `MediatR.Contracts` is transitional only; do not add it to new projects.
 - **Bookify.Application** — one folder per use case under `{Feature}/{UseCase}/`: command/query, handler, validator (when input needs shape checks), response DTO, domain-event handler. Project-owned `ICommand`/`IQuery` + `ICommandHandler`/`IQueryHandler`. **Target: no MediatR** (see `/migrate-off-mediatr`); until the migration lands the shared interfaces still derive from MediatR — do not add new MediatR types. Writes use repositories + `IUnitOfWork`; reads use Dapper via `ISqlConnectionFactory`. References Domain only.
 - **Bookify.Infrastructure** — EF Core + PostgreSQL (snake_case), `IEntityTypeConfiguration` classes, repositories, Dapper connection factory, Redis cache, Keycloak auth, Quartz outbox, migrations. References Application.
 - **Bookify.Api** — thin MVC controllers (handler interfaces directly; `ISender` only in the transitional MediatR state), request records, API versioning, permission attributes, exception middleware, Swagger, health checks. References Application + Infrastructure.
@@ -55,7 +55,7 @@ docker compose up -d             # PostgreSQL, Keycloak, Redis, Seq
 - Never use `DateTime.UtcNow` outside `Infrastructure/Clock`.
 - Never add `LangVersion=preview` or preview features.
 - **MediatR is not free.** Do not add MediatR packages or types; migrate existing usage with `/migrate-off-mediatr`.
-- **Union results are C# 15 only.** Do not add `union` syntax before `/upgrade-dotnet`; after `/migrate-to-union-results`, do not reintroduce the class-era `Result.Success`/`Result.Failure`/`IsFailure`/`Error` APIs.
+- **Union results are C# 15.** The solution targets `net11.0`, so `union` is available; migrate `Result` through `/migrate-to-union-results` rather than ad-hoc. After that migration, do not reintroduce the class-era `Result.Success`/`Result.Failure`/`IsFailure`/`Error` APIs.
 - New repositories are the only DI change a feature normally needs: register them in `Infrastructure/DependencyInjection.AddPersistence`.
 
 ## Skills

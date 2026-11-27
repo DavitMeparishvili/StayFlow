@@ -151,7 +151,7 @@ In `ProcessOutboxMessagesJob`, replace `IPublisher` with `IDomainEventsDispatche
 private readonly IDomainEventsDispatcher _domainEventsDispatcher;
 
 // ...
-await _domainEventsDispatcher.DispatchAsync([domainEvent], context.CancellationToken);
+await _domainEventsDispatcher.DispatchAsync([domainEvent], cancellationToken);
 ```
 
 Remove `using MediatR;`. Do not change the outbox table, retry, or transaction behavior.

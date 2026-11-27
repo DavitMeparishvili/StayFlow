@@ -40,17 +40,17 @@ public class Result
 
 public sealed class Result<TValue> : Result
 {
-    private readonly TValue? _value;
+    private TValue? StoredValue { get; }
 
     public Result(TValue? value, bool isSuccess, Error error)
         : base(isSuccess, error)
     {
-        _value = value;
+        StoredValue = value;
     }
 
     [NotNull]
     public TValue Value => IsSuccess
-        ? _value!
+        ? StoredValue!
         : throw new InvalidOperationException("The value of a failure result can not be accessed.");
 
     public static implicit operator Result<TValue>(TValue? value) => Create(value);

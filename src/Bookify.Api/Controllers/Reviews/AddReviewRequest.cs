@@ -1,3 +1,8 @@
-﻿namespace Bookify.Api.Controllers.Reviews;
+﻿using System.Text.Json.Serialization;
 
-public sealed record AddReviewRequest(Guid BookingId, int Rating, string Comment);
+namespace Bookify.Api.Controllers.Reviews;
+
+public sealed record AddReviewRequest(
+    [property: JsonRequired] Guid BookingId,
+    [property: JsonRequired] int Rating,
+    string Comment);

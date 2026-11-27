@@ -5,11 +5,11 @@ description: Use when writing, reviewing, refactoring, or modernizing C# code in
 
 # C# standards for Bookify
 
-Bookify is migrating to the latest .NET. This catalog covers C# 12 through C# 15; **use only what the declared `TargetFramework` / `LangVersion` supports**. Read `src/*/*.csproj` before reaching for a newer feature. Never use `preview`.
+Bookify targets .NET 11 (`net11.0`), so **C# 15 is the default and current level**; `global.json` pins SDK `11.0.100`. This catalog covers C# 12 through C# 15; still read `src/*/*.csproj` before reaching for a feature that a project might not support. Never use `preview`.
 
 ## House rules
 
-- Read the actual TFM. C# 12 works on every later target; C# 13/14/15 features require the matching runtime.
+- Read the actual TFM. The solution is on `net11.0`, so C# 15 (the current default) is available; C# 12–14 remain valid.
 - Never set `LangVersion=preview` or use preview-only features (including the C# 15 memory-safety preview).
 - Keep the build warning-free; `TreatWarningsAsErrors` and SonarAnalyzer are on. Do not suppress warnings.
 - Give collection expressions an explicit target type: `List<int> ids = [];`. Do not write `var ids = new List<int>()`.
@@ -23,7 +23,7 @@ Bookify is migrating to the latest .NET. This catalog covers C# 12 through C# 15
 | C# 12 | .NET 8 | primary constructors, collection expressions, alias any type |
 | C# 13 | .NET 9 | `params` collections, `Lock`, partial properties, `allows ref struct` |
 | C# 14 | .NET 10 | extension members, `field`, null-conditional assignment, partial constructors |
-| C# 15 | .NET 11 | collection-expression arguments, union types, closed hierarchies, extension indexers |
+| C# 15 | .NET 11 | **current default**: collection-expression arguments, union types, closed hierarchies, extension indexers |
 
 ## C# 12
 
@@ -117,7 +117,7 @@ Only apply a row when the target supports its minimum version.
 - A non-nullable `field`-backed property needs `required` (or a nullable type) to satisfy nullable analysis.
 - A partial event cannot be raised from its declaring part; raise the backing delegate from the implementing part.
 - Collection expressions need a target type; `var ids = [1, 2]` does not compile without one.
-- Do not introduce C# 13–15 syntax into a project that still targets an older TFM — it will fail the build.
+- All projects target `net11.0`; if a project is ever retargeted lower, do not introduce syntax above its language version — it will fail the build.
 
 ## Where to look
 

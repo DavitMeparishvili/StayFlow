@@ -39,7 +39,7 @@ internal sealed class ProcessOutboxMessagesJob : IJob
         _outboxOptions = outboxOptions.Value;
     }
 
-    public async Task Execute(IJobExecutionContext context)
+    public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("Beginning to process outbox messages");
 
@@ -58,7 +58,7 @@ internal sealed class ProcessOutboxMessagesJob : IJob
                     outboxMessage.Content,
                     JsonSerializerSettings)!;
 
-                await _publisher.Publish(domainEvent, context.CancellationToken);
+                await _publisher.Publish(domainEvent, cancellationToken);
             }
             catch (Exception caughtException)
             {
@@ -82,17 +82,18 @@ internal sealed class ProcessOutboxMessagesJob : IJob
         IDbConnection connection,
         IDbTransaction transaction)
     {
-        string sql = $"""
+        const string sql = """
                       SELECT id, content
                       FROM outbox_messages
                       WHERE processed_on_utc IS NULL
                       ORDER BY occurred_on_utc
-                      LIMIT {_outboxOptions.BatchSize}
+                      LIMIT @BatchSize
                       FOR UPDATE
                       """;
 
         IEnumerable<OutboxMessageResponse> outboxMessages = await connection.QueryAsync<OutboxMessageResponse>(
             sql,
+            new { _outboxOptions.BatchSize },
             transaction: transaction);
 
         return outboxMessages.ToList();

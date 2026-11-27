@@ -33,12 +33,18 @@ internal sealed class QueryCachingBehavior<TRequest, TResponse>
         string name = typeof(TRequest).Name;
         if (cachedResult is not null)
         {
-            _logger.LogInformation("Cache hit for {Query}", name);
+            if (_logger.IsEnabled(LogLevel.Information))
+            {
+                _logger.LogInformation("Cache hit for {Query}", name);
+            }
 
             return cachedResult;
         }
 
-        _logger.LogInformation("Cache miss for {Query}", name);
+        if (_logger.IsEnabled(LogLevel.Information))
+        {
+            _logger.LogInformation("Cache miss for {Query}", name);
+        }
 
         TResponse result = await next();
 

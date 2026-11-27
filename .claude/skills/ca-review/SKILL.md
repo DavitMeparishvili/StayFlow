@@ -63,7 +63,7 @@ Review the given scope against Bookify's conventions. Report findings with `file
 
 ### Background jobs (when touched)
 
-- Quartz `IJob` with `[DisallowConcurrentExecution]`, options-driven interval, `context.CancellationToken` honored.
+- Quartz 4 `IJob` with `[DisallowConcurrentExecution]`, options-driven interval, and the `cancellationToken` from `ValueTask Execute(...)` honored.
 - No `BackgroundService`/`PeriodicTimer` scheduling.
 - Operation is idempotent and batched.
 

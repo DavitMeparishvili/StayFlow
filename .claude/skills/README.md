@@ -70,7 +70,7 @@ Recommended order: `/upgrade-dotnet` → `/migrate-off-mediatr` → `/migrate-to
 
 ## Target framework
 
-The repo is migrating to the latest .NET. The workflow deliberately does not hardcode `net8.0`: every rule says to read the declared TFM and stay within it. When the migration lands, the C# catalog in `csharp-standards` already covers C# 13–15, so no skill rewrite is needed — only the project files change.
+All projects target `net11.0` (C# 15), pinned to SDK `11.0.100` through `global.json`. Rules still say to read the declared TFM and stay within it, and the `csharp-standards` catalog covers C# 12–15 with C# 15 as the current default. If the solution is retargeted again, update the csproj files plus the target-framework notes in `CLAUDE.md` and `csharp-standards`.
 
 Use `/upgrade-dotnet` for the migration itself. It covers the SDK pin, all nine project targets, package families (including the MediatR and FluentAssertions licensing traps), Docker images, the `docker-compose.dcproj` audit trap, migrations, tests, and the workflow files that must be updated afterward.
 

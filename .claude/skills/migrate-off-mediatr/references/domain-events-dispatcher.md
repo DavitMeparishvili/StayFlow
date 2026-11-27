@@ -111,7 +111,7 @@ using Bookify.Infrastructure.DomainEvents;
 private readonly IDomainEventsDispatcher _domainEventsDispatcher;
 
 // ...
-await _domainEventsDispatcher.DispatchAsync([domainEvent], context.CancellationToken);
+await _domainEventsDispatcher.DispatchAsync([domainEvent], cancellationToken);
 ```
 
 Domain-event handlers in Application implement `IDomainEventHandler<TEvent>` (not `INotificationHandler<TEvent>`) and are registered by the Scrutor scan in `AddApplication`.

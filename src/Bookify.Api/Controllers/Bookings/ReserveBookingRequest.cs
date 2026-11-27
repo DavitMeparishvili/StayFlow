@@ -1,7 +1,9 @@
-﻿namespace Bookify.Api.Controllers.Bookings;
+﻿using System.Text.Json.Serialization;
+
+namespace Bookify.Api.Controllers.Bookings;
 
 public sealed record ReserveBookingRequest(
-    Guid ApartmentId,
-    Guid UserId,
-    DateOnly StartDate,
-    DateOnly EndDate);
+    [property: JsonRequired] Guid ApartmentId,
+    [property: JsonRequired] Guid UserId,
+    [property: JsonRequired] DateOnly StartDate,
+    [property: JsonRequired] DateOnly EndDate);

@@ -6,14 +6,14 @@ argument-hint: <what the job does, e.g. "delete expired bookings hourly">
 
 # Add a Background Job (Quartz)
 
-Recurring work in Bookify runs as a **Quartz `IJob`** in **Bookify.Infrastructure**, registered through `IConfigureOptions<QuartzOptions>` and wired from `AddBackgroundJobs`. The repo does not use `BackgroundService`.
+Recurring work in Bookify runs as a **Quartz `IJob`** in **Bookify.Infrastructure**, registered on the `IQuartzBuilder` from `AddBackgroundJobs`. The repo uses Quartz 4 (the `Quartz` package; `Quartz.Extensions.Hosting` is empty in 4.x) and does not use `BackgroundService`.
 
 ## Workflow
 
 1. **Create the options class** in `src/Bookify.Infrastructure/{Feature}/` (bind an `appsettings` section).
 2. **Create the job** in the same folder: `IJob`, `[DisallowConcurrentExecution]`, scheduler settings injected through options.
-3. **Create the setup** (`IConfigureOptions<QuartzOptions>`) with `AddJob` + `AddTrigger`.
-4. **Wire it** in `Infrastructure/DependencyInjection.AddBackgroundJobs`.
+3. **Create the setup** (a static `Configure(IQuartzBuilder)` method) with `AddJob` + `AddTrigger`.
+4. **Wire it** in `Infrastructure/DependencyInjection.AddBackgroundJobs` by calling the setup from the existing `AddQuartz(...)` callback.
 5. **Add configuration** to `appsettings.json` / `appsettings.Development.json`.
 6. **Build and test** the operation the job performs.
 
@@ -63,7 +63,7 @@ internal sealed class ExpiredBookingsJob : IJob
         _logger = logger;
     }
 
-    public async Task Execute(IJobExecutionContext context)
+    public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("Starting {Job}", nameof(ExpiredBookingsJob));
 
@@ -83,55 +83,60 @@ internal sealed class ExpiredBookingsJob : IJob
             new CommandDefinition(
                 sql,
                 new { _dateTimeProvider.UtcNow, _options.BatchSize },
-                cancellationToken: context.CancellationToken));
+                cancellationToken: cancellationToken));
 
         _logger.LogInformation("Finished {Job}: {Deleted} rows", nameof(ExpiredBookingsJob), deleted);
     }
 }
 ```
 
-When the job should run a use case, inject the handler interface (`ICommandHandler<T>` / `IQueryHandler<,>`; `ISender` only in the transitional MediatR state) and call `Handle` instead of duplicating logic. With `Quartz.Extensions.Hosting`, the Microsoft DI job factory creates a scope per execution, so scoped services (handlers, repositories, `ApplicationDbContext`) can be injected.
+When the job should run a use case, inject the handler interface (`ICommandHandler<T>` / `IQueryHandler<,>`; `ISender` only in the transitional MediatR state) and call `Handle` instead of duplicating logic. Quartz 4 uses the Microsoft DI job factory, which creates a scope per execution, so scoped services (handlers, repositories, `ApplicationDbContext`) can be injected.
 
 ## Setup and registration
 
 ```csharp
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Quartz;
 
 namespace Bookify.Infrastructure.Bookings;
 
-internal sealed class ExpiredBookingsJobSetup : IConfigureOptions<QuartzOptions>
+internal static class ExpiredBookingsJobSetup
 {
-    private readonly ExpiredBookingsOptions _options;
-
-    public ExpiredBookingsJobSetup(IOptions<ExpiredBookingsOptions> options)
-    {
-        _options = options.Value;
-    }
-
-    public void Configure(QuartzOptions options)
+    public static void Configure(IQuartzBuilder builder)
     {
         const string jobName = nameof(ExpiredBookingsJob);
 
-        options
-            .AddJob<ExpiredBookingsJob>(configure => configure.WithIdentity(jobName))
-            .AddTrigger(configure =>
-                configure
+        builder
+            .AddJob<ExpiredBookingsJob>((_, job) => job.WithIdentity(jobName))
+            .AddTrigger<ExpiredBookingsJob>((serviceProvider, trigger) =>
+            {
+                ExpiredBookingsOptions options = serviceProvider
+                    .GetRequiredService<IOptions<ExpiredBookingsOptions>>()
+                    .Value;
+
+                trigger
                     .ForJob(jobName)
-                    .WithSimpleSchedule(schedule =>
-                        schedule
-                            .WithIntervalInSeconds(_options.IntervalInSeconds)
-                            .RepeatForever()));
+                    .WithSchedule(SimpleScheduleBuilder.Create()
+                        .WithInterval(TimeSpan.FromSeconds(options.IntervalInSeconds))
+                        .RepeatForever());
+            });
     }
 }
 ```
 
-In `Infrastructure/DependencyInjection.AddBackgroundJobs`:
+In `Infrastructure/DependencyInjection.AddBackgroundJobs`, bind the options and call the setup from the existing `AddQuartz` callback:
 
 ```csharp
 services.Configure<ExpiredBookingsOptions>(configuration.GetSection("ExpiredBookings"));
 
-services.ConfigureOptions<ExpiredBookingsJobSetup>();
+services.AddQuartz(builder =>
+{
+    ProcessOutboxMessagesJobSetup.Configure(builder);
+    ExpiredBookingsJobSetup.Configure(builder);
+});
+
+services.AddQuartzHostedService(options => options.WaitForJobsToComplete = true);
 ```
 
 In `appsettings.json`:
@@ -146,7 +151,7 @@ In `appsettings.json`:
 ## Rules
 
 - Use `[DisallowConcurrentExecution]` so a slow run never overlaps itself.
-- Honor `context.CancellationToken` on every database call (use `CommandDefinition` with Dapper).
+- Implement Quartz 4's `ValueTask Execute(IJobExecutionContext, CancellationToken = default)` and honor the `cancellationToken` on every database call (use `CommandDefinition` with Dapper).
 - Make the operation idempotent; jobs can be retried or run twice.
 - Batch large deletes/updates; never load an unbounded set.
 - Log start/end and row counts; let exceptions propagate so Quartz records the failure (or catch only when the next run can recover).

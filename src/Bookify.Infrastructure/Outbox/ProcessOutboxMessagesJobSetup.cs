@@ -1,27 +1,28 @@
-﻿using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Quartz;
 
 namespace Bookify.Infrastructure.Outbox;
 
-internal sealed class ProcessOutboxMessagesJobSetup : IConfigureOptions<QuartzOptions>
+internal static class ProcessOutboxMessagesJobSetup
 {
-    private readonly OutboxOptions _outboxOptions;
-
-    public ProcessOutboxMessagesJobSetup(IOptions<OutboxOptions> outboxOptions)
-    {
-        _outboxOptions = outboxOptions.Value;
-    }
-
-    public void Configure(QuartzOptions options)
+    public static void Configure(IQuartzBuilder builder)
     {
         const string jobName = nameof(ProcessOutboxMessagesJob);
 
-        options
-            .AddJob<ProcessOutboxMessagesJob>(configure => configure.WithIdentity(jobName))
-            .AddTrigger(configure =>
-                configure
+        builder
+            .AddJob<ProcessOutboxMessagesJob>((_, job) => job.WithIdentity(jobName))
+            .AddTrigger<ProcessOutboxMessagesJob>((serviceProvider, trigger) =>
+            {
+                OutboxOptions outboxOptions = serviceProvider
+                    .GetRequiredService<IOptions<OutboxOptions>>()
+                    .Value;
+
+                trigger
                     .ForJob(jobName)
-                    .WithSimpleSchedule(schedule =>
-                        schedule.WithIntervalInSeconds(_outboxOptions.IntervalInSeconds).RepeatForever()));
+                    .WithSchedule(SimpleScheduleBuilder.Create()
+                        .WithInterval(TimeSpan.FromSeconds(outboxOptions.IntervalInSeconds))
+                        .RepeatForever());
+            });
     }
 }

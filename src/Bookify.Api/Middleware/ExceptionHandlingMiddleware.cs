@@ -43,7 +43,7 @@ internal sealed class ExceptionHandlingMiddleware
 
             context.Response.StatusCode = exceptionDetails.Status;
 
-            await context.Response.WriteAsJsonAsync(problemDetails);
+            await context.Response.WriteAsJsonAsync(problemDetails, context.RequestAborted);
         }
     }
 

@@ -167,10 +167,8 @@ public static class DependencyInjection
     {
         services.Configure<OutboxOptions>(configuration.GetSection("Outbox"));
 
-        services.AddQuartz();
+        services.AddQuartz(ProcessOutboxMessagesJobSetup.Configure);
 
         services.AddQuartzHostedService(options => options.WaitForJobsToComplete = true);
-
-        services.ConfigureOptions<ProcessOutboxMessagesJobSetup>();
     }
 }

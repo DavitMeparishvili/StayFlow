@@ -26,13 +26,19 @@ internal sealed class LoggingBehavior<TRequest, TResponse>
 
         try
         {
-            _logger.LogInformation("Executing request {RequestName}", requestName);
+            if (_logger.IsEnabled(LogLevel.Information))
+            {
+                _logger.LogInformation("Executing request {RequestName}", requestName);
+            }
 
             TResponse result = await next();
 
             if (result.IsSuccess)
             {
-                _logger.LogInformation("Request {RequestName} processed successfully", requestName);
+                if (_logger.IsEnabled(LogLevel.Information))
+                {
+                    _logger.LogInformation("Request {RequestName} processed successfully", requestName);
+                }
             }
             else
             {

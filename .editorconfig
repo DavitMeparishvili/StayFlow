@@ -363,3 +363,28 @@ dotnet_diagnostic.S4136.severity = none
 
 # S6605: Collection-specific "Exists" method should be used instead of the "Any" extension
 dotnet_diagnostic.S6605.severity = none
+
+# PricingService is a stateless domain service registered as a transient and injected via DI.
+# S2325 asks for a static method, but that would change the Domain API and force every caller
+# (Booking.Reserve, handler, tests) off dependency injection. Keep it instance-bound by design.
+[src/Bookify.Domain/Bookings/PricingService.cs]
+dotnet_diagnostic.S2325.severity = none
+
+# LoggingBehavior logs the request name with the exception and rethrows so the API's
+# ExceptionHandlingMiddleware can still produce the ProblemDetails response. S2139 warns
+# about log-and-rethrow, but the two logs carry different context (request name vs. response mapping).
+[src/Bookify.Application/Abstractions/Behaviors/LoggingBehavior.cs]
+dotnet_diagnostic.S2139.severity = none
+
+# CA1515 wants executable-assembly types internal. The API's controllers and request records are its
+# HTTP surface, and functional tests use WebApplicationFactory<Program>, so Program must stay accessible.
+[src/Bookify.Api/*.cs]
+dotnet_diagnostic.CA1515.severity = none
+
+[src/Bookify.Api/**/*.cs]
+dotnet_diagnostic.CA1515.severity = none
+
+# xUnit v2 discovers public test classes, and abstract BaseTest types must be public for the
+# public test classes that derive from them, so the "make it internal" CA1515 fix cannot apply.
+[test/**/*.cs]
+dotnet_diagnostic.CA1515.severity = none

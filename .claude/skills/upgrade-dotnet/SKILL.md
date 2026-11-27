@@ -63,7 +63,7 @@ Bump families together and restore/build after each:
 | `FluentAssertions` | v8+ has a commercial license. Decide before bumping: stay on the last free version or switch to Shouldly. Do not silently change the test stack. |
 | `xunit` | v3 is a major migration; stay on v2 unless the user wants it. |
 | `Testcontainers.*` | v4 changed builder APIs; update all three (Postgres, Redis, Keycloak) together. |
-| `Quartz.Extensions.Hosting` | Job factory/registration behavior. |
+| `Quartz` (4.x) | `Quartz.Extensions.Hosting` is an empty shim in 4.x — reference `Quartz` instead. Jobs use `ValueTask Execute(IJobExecutionContext, CancellationToken = default)` and registration moves to `AddQuartz(builder => ...)` with `AddJob`/`AddTrigger` on `IQuartzBuilder`; `SimpleScheduleBuilder.Create().WithInterval(TimeSpan).RepeatForever()` replaces `WithSimpleSchedule`/`WithIntervalInSeconds`. |
 | `Serilog.*`, `NSubstitute`, `NetArchTest.Rules`, `Dapper`, `Bogus`, `Newtonsoft.Json`, `FluentValidation.*`, `AspNetCore.HealthChecks.*` | Normal major bumps; build after each. |
 | `SonarAnalyzer.CSharp` | New rules can break `TreatWarningsAsErrors`; fix or document suppressions in `.editorconfig`. |
 
