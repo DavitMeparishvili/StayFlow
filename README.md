@@ -4,8 +4,6 @@ An apartment-booking API built as a reference implementation of **Domain-Driven 
 
 It covers the full slice — authentication through Keycloak, apartment search, booking reservations with overlap detection, and reviews for completed stays — while keeping the dependency direction strictly inward and the HTTP layer thin.
 
-> **Naming:** the repository is StayFlow. The solution, projects, and namespaces keep the original `Bookify.*` naming from the reference application this project started from.
-
 ## Stack
 
 | Area | Choice |
