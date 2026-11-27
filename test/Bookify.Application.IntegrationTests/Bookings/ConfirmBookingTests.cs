@@ -28,6 +28,8 @@ public class ConfirmBookingTests : BaseIntegrationTest
         Result result = await handler.Handle(command, default);
 
         // Assert
-        result.Error.Should().Be(BookingErrors.NotFound);
+        Error error = ResultAssertions.AssertFailure(result);
+
+        error.Should().Be(BookingErrors.NotFound);
     }
 }

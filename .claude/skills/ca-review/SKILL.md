@@ -36,7 +36,7 @@ Review the given scope against Bookify's conventions. Report findings with `file
 
 ### Error handling
 
-- Expected failures return `Result` / `Result<T>`; no exceptions for control flow and no try/catch around business rules.
+- Expected failures return `Result` / `Result<T>` (C# 15 unions); return the `Errors` value directly — no exceptions for control flow and no try/catch around business rules.
 - Errors come from `{Entity}Errors` with `"{FeatureSingular}.{Reason}"` codes. Existing `Booking.Found`, `User.Found`, and the duplicate `Booking.NotReserved` are known defects — flag new code that copies them.
 - Controllers translate explicitly; no hand-rolled ProblemDetails.
 
@@ -52,7 +52,7 @@ Review the given scope against Bookify's conventions. Report findings with `file
 
 - Aggregates raise domain events via `RaiseDomainEvent`; handlers do not publish directly.
 - The outbox dispatches through `IDomainEventsDispatcher`.
-- Cached queries implement `ICachedQuery<T>` with a stable key; every mutating command must invalidate the affected key(s) through `ICacheService.RemoveAsync`. Known gap: `ConfirmBooking`/`CancelBooking` mutate `GetBooking`'s cached data without invalidating it — flag it as a defect when touching those slices.
+- Cached queries implement `ICachedQuery<T>` with a stable key; every mutating command must invalidate the affected key(s) through `ICacheService.RemoveAsync` (`ConfirmBooking`/`CancelBooking` invalidate `bookings-{id}`).
 - `IUnitOfWork.SaveChangesAsync` is called for writes; Dapper is not used for writes.
 
 ### Persistence and migrations
@@ -76,9 +76,10 @@ Review the given scope against Bookify's conventions. Report findings with `file
 - Domain rules/events have domain tests.
 - Test naming and Arrange/Act/Assert match the existing suites.
 
-### Union results (after `/migrate-to-union-results`)
+### Union results
 
-- `Result`/`Result<T>` are unions; flag class-era `Result.Success`, `Result.Failure`, `Result.Create`, `.IsFailure`, or `.Error`.
+- `Result`/`Result<T>` are C# 15 unions; flag class-era `Result.Success`, `Result.Failure`, `Result.Create`, `.IsFailure`, or `.Error`.
+- Handlers/domain methods return the value or `Error` directly; void success is `Success.Value`.
 - Every boundary `switch` has success, `Error`, and `null` arms; `default` unions hold null.
 - Controllers/tests pattern-match; no typed `.Value` access (the union's `Value` is `object?`).
 - Caching uses `CachedSuccess<T>`; the union itself is never serialized to Redis.
@@ -86,7 +87,7 @@ Review the given scope against Bookify's conventions. Report findings with `file
 
 ### C# and analyzers
 
-- Build is warning-free; no analyzer suppression.
+- Build is warning-free; no ad-hoc suppression. A `.editorconfig` analyzer exception is acceptable only with a documented reason (for example `CA1508`, which misreads union case patterns as dead code).
 - Nullable annotations are honest; async is all the way; `CancellationToken` flows.
 - Language features stay within the declared `TargetFramework`; no preview features.
 

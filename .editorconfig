@@ -267,6 +267,12 @@ dotnet_diagnostic.CA1062.severity = none
 # CA1307: Specify StringComparison for clarity
 dotnet_diagnostic.CA1307.severity = none
 
+# CA1508: The analyzers do not model C# 15 union contents, so every case pattern over a Result
+# union (for example `result is Error error` or a switch arm) is reported as always true / dead
+# code. Pattern matching is the only supported way to consume unions (see
+# /migrate-to-union-results), so the rule cannot be satisfied without abandoning the union design.
+dotnet_diagnostic.CA1508.severity = none
+
 # CA1700: Do not name enum values 'Reserved'
 dotnet_diagnostic.CA1700.severity = none
 

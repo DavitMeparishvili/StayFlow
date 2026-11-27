@@ -37,7 +37,12 @@ public class UsersController : ControllerBase
 
         Result<UserResponse> result = await _getLoggedInUserHandler.Handle(query, cancellationToken);
 
-        return Ok(result.Value);
+        return result switch
+        {
+            UserResponse user => Ok(user),
+            Error error => NotFound(error),
+            null => NotFound()
+        };
     }
 
     [AllowAnonymous]
@@ -50,12 +55,12 @@ public class UsersController : ControllerBase
 
         Result<Guid> result = await _registerUserHandler.Handle(command, cancellationToken);
 
-        if (result.IsFailure)
+        return result switch
         {
-            return BadRequest(result.Error);
-        }
-
-        return Ok(result.Value);
+            Guid id => Ok(id),
+            Error error => BadRequest(error),
+            null => BadRequest(Error.NullValue)
+        };
     }
 
     [AllowAnonymous]
@@ -68,11 +73,11 @@ public class UsersController : ControllerBase
 
         Result<AccessTokenResponse> result = await _logInUserHandler.Handle(command, cancellationToken);
 
-        if (result.IsFailure)
+        return result switch
         {
-            return Unauthorized(result.Error);
-        }
-
-        return Ok(result.Value);
+            AccessTokenResponse accessToken => Ok(accessToken),
+            Error error => Unauthorized(error),
+            null => BadRequest(Error.NullValue)
+        };
     }
 }

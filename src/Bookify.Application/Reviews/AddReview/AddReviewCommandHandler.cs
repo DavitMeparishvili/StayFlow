@@ -31,31 +31,31 @@ internal sealed class AddReviewCommandHandler : ICommandHandler<AddReviewCommand
 
         if (booking is null)
         {
-            return Result.Failure(BookingErrors.NotFound);
+            return BookingErrors.NotFound;
         }
 
         Result<Rating> ratingResult = Rating.Create(request.Rating);
 
-        if (ratingResult.IsFailure)
+        if (ratingResult is not Rating rating)
         {
-            return Result.Failure(ratingResult.Error);
+            return ratingResult is Error ratingError ? ratingError : Error.NullValue;
         }
 
         Result<Review> reviewResult = Review.Create(
             booking,
-            ratingResult.Value,
+            rating,
             new Comment(request.Comment),
             _dateTimeProvider.UtcNow);
 
-        if (reviewResult.IsFailure)
+        if (reviewResult is not Review review)
         {
-            return Result.Failure(reviewResult.Error);
+            return reviewResult is Error reviewError ? reviewError : Error.NullValue;
         }
 
-        _reviewRepository.Add(reviewResult.Value);
+        _reviewRepository.Add(review);
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result.Success();
+        return Success.Value;
     }
 }

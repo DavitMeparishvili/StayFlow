@@ -39,21 +39,21 @@ internal sealed class ReserveBookingCommandHandler : ICommandHandler<ReserveBook
 
         if (user is null)
         {
-            return Result.Failure<Guid>(UserErrors.NotFound);
+            return UserErrors.NotFound;
         }
 
         Apartment? apartment = await _apartmentRepository.GetByIdAsync(request.ApartmentId, cancellationToken);
 
         if (apartment is null)
         {
-            return Result.Failure<Guid>(ApartmentErrors.NotFound);
+            return ApartmentErrors.NotFound;
         }
 
         var duration = DateRange.Create(request.StartDate, request.EndDate);
 
         if (await _bookingRepository.IsOverlappingAsync(apartment, duration, cancellationToken))
         {
-            return Result.Failure<Guid>(BookingErrors.Overlap);
+            return BookingErrors.Overlap;
         }
 
         try
@@ -73,7 +73,7 @@ internal sealed class ReserveBookingCommandHandler : ICommandHandler<ReserveBook
         }
         catch (ConcurrencyException)
         {
-            return Result.Failure<Guid>(BookingErrors.Overlap);
+            return BookingErrors.Overlap;
         }
     }
 }

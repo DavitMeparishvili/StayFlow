@@ -29,18 +29,18 @@ internal sealed class RejectBookingCommandCommandHandler : ICommandHandler<Rejec
 
         if (booking is null)
         {
-            return Result.Failure(BookingErrors.NotFound);
+            return BookingErrors.NotFound;
         }
 
         Result result = booking.Reject(_dateTimeProvider.UtcNow);
 
-        if (result.IsFailure)
+        if (result is Error error)
         {
-            return result;
+            return error;
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result.Success();
+        return Success.Value;
     }
 }

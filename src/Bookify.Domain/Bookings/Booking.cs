@@ -93,7 +93,7 @@ public sealed class Booking : Entity
     {
         if (Status != BookingStatus.Reserved)
         {
-            return Result.Failure(BookingErrors.NotReserved);
+            return BookingErrors.NotReserved;
         }
 
         Status = BookingStatus.Confirmed;
@@ -101,14 +101,14 @@ public sealed class Booking : Entity
 
         RaiseDomainEvent(new BookingConfirmedDomainEvent(Id));
 
-        return Result.Success();
+        return Success.Value;
     }
 
     public Result Reject(DateTime utcNow)
     {
         if (Status != BookingStatus.Reserved)
         {
-            return Result.Failure(BookingErrors.NotReserved);
+            return BookingErrors.NotReserved;
         }
 
         Status = BookingStatus.Rejected;
@@ -116,14 +116,14 @@ public sealed class Booking : Entity
 
         RaiseDomainEvent(new BookingRejectedDomainEvent(Id));
 
-        return Result.Success();
+        return Success.Value;
     }
 
     public Result Complete(DateTime utcNow)
     {
         if (Status != BookingStatus.Confirmed)
         {
-            return Result.Failure(BookingErrors.NotConfirmed);
+            return BookingErrors.NotConfirmed;
         }
 
         Status = BookingStatus.Completed;
@@ -131,21 +131,21 @@ public sealed class Booking : Entity
 
         RaiseDomainEvent(new BookingCompletedDomainEvent(Id));
 
-        return Result.Success();
+        return Success.Value;
     }
 
     public Result Cancel(DateTime utcNow)
     {
         if (Status != BookingStatus.Confirmed)
         {
-            return Result.Failure(BookingErrors.NotConfirmed);
+            return BookingErrors.NotConfirmed;
         }
 
         var currentDate = DateOnly.FromDateTime(utcNow);
 
         if (currentDate > Duration.Start)
         {
-            return Result.Failure(BookingErrors.AlreadyStarted);
+            return BookingErrors.AlreadyStarted;
         }
 
         Status = BookingStatus.Cancelled;
@@ -153,6 +153,6 @@ public sealed class Booking : Entity
 
         RaiseDomainEvent(new BookingCancelledDomainEvent(Id));
 
-        return Result.Success();
+        return Success.Value;
     }
 }

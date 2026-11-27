@@ -32,7 +32,12 @@ public class BookingsController : ControllerBase
 
         Result<BookingResponse> result = await _getBookingHandler.Handle(query, cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound();
+        return result switch
+        {
+            BookingResponse booking => Ok(booking),
+            Error error => NotFound(error),
+            null => NotFound()
+        };
     }
 
     [HttpPost]
@@ -44,11 +49,11 @@ public class BookingsController : ControllerBase
 
         Result<Guid> result = await _reserveBookingHandler.Handle(command, cancellationToken);
 
-        if (result.IsFailure)
+        return result switch
         {
-            return BadRequest(result.Error);
-        }
-
-        return CreatedAtAction(nameof(GetBooking), new { id = result.Value }, result.Value);
+            Guid id => CreatedAtAction(nameof(GetBooking), new { id }, id),
+            Error error => BadRequest(error),
+            null => BadRequest(Error.NullValue)
+        };
     }
 }

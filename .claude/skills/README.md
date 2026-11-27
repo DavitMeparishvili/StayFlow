@@ -53,21 +53,22 @@ MediatR's current licensing is not free. Do not add it to new code or new projec
 
 ## Union results (C# 15 / .NET 11)
 
-`/migrate-to-union-results` replaces the class with two unions:
+`/migrate-to-union-results` has replaced the class with two unions:
 
 ```csharp
 public union Result(Success, Error);
 public union Result<T>(T, Error);
 ```
 
-Pattern matching replaces `IsSuccess`/`Value`/`Error`; a `null` arm is required because a default union holds null. Two constraints from the verified .NET 11 behavior matter:
+Pattern matching replaces `IsSuccess`/`Value`/`Error`; a `null` arm is required because a default union holds null. Three constraints from the verified .NET 11 behavior matter:
 
-- Messaging is already MediatR-free (`/migrate-off-mediatr` done); the decorators no longer constrain `TResponse : Result`, so a struct union can flow through them.
+- Messaging is MediatR-free (`/migrate-off-mediatr` done); the decorators do not constrain `TResponse : Result`, so a struct union flows through them.
 - Do not cache the union. System.Text.Json can serialize it but cannot deserialize a multi-object-case union without a custom classifier, so the caching decorator uses a `CachedSuccess<T>` envelope.
+- Unions are structs without synthesized equality, so `Result.cs` overrides `Equals`/`GetHashCode`/`==`/`!=` (and implements `IEquatable<T>`) to satisfy `CA1815`. `CA1508` is disabled in `.editorconfig` with a documented reason: the analyzer reports every union case pattern as dead code.
 
 `Result<Error>` is a compile error (CS0457) and `Result<object>` overlaps the error case — avoid success types that are `Error` or a base of it.
 
-Recommended order from the pre-migration state: `/upgrade-dotnet` → `/migrate-off-mediatr` → `/migrate-to-union-results`. The first two are complete; the union migration is next.
+Migration order: `/upgrade-dotnet` → `/migrate-off-mediatr` → `/migrate-to-union-results`. All three are complete.
 
 ## Target framework
 

@@ -93,7 +93,7 @@ Bookify targets .NET 11 (`net11.0`), so **C# 15 is the default and current level
 | Error | `public static readonly Error NotFound = new("Booking.NotFound", "...");` |
 | Handler | `internal sealed class XCommandHandler : ICommandHandler<XCommand>` with explicit ctor and `_camelCase` fields |
 | Query | Dapper + raw string SQL, snake_case columns aliased to PascalCase DTO properties |
-| Result check | `if (result.IsFailure) { return result; }` / `return result.IsSuccess ? Ok(result.Value) : NotFound();` |
+| Result check | `if (result is Error error) { return error; }` / `result switch { T value => Ok(value), Error error => NotFound(error), null => NotFound() }` |
 
 ## Old → new
 

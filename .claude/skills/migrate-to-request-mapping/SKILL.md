@@ -43,12 +43,12 @@ public async Task<IActionResult> Register(
 
     Result<Guid> result = await _registerUserHandler.Handle(command, cancellationToken);
 
-    if (result.IsFailure)
+    return result switch
     {
-        return BadRequest(result.Error);
-    }
-
-    return Ok(result.Value);
+        Guid id => Ok(id),
+        Error error => BadRequest(error),
+        null => BadRequest(Error.NullValue)
+    };
 }
 ```
 

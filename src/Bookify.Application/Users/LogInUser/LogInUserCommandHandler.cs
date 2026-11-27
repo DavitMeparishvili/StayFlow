@@ -23,11 +23,10 @@ internal sealed class LogInUserCommandHandler : ICommandHandler<LogInUserCommand
             request.Password,
             cancellationToken);
 
-        if (result.IsFailure)
+        return result switch
         {
-            return Result.Failure<AccessTokenResponse>(UserErrors.InvalidCredentials);
-        }
-
-        return new AccessTokenResponse(result.Value);
+            string accessToken => new AccessTokenResponse(accessToken),
+            _ => UserErrors.InvalidCredentials
+        };
     }
 }

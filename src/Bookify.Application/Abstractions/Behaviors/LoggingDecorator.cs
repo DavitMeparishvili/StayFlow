@@ -24,7 +24,14 @@ internal static class LoggingDecorator
 
             Result result = await innerHandler.Handle(command, cancellationToken);
 
-            if (result.IsSuccess)
+            Error? error = result switch
+            {
+                Success => null,
+                Error failure => failure,
+                _ => Error.NullValue
+            };
+
+            if (error is null)
             {
                 if (logger.IsEnabled(LogLevel.Information))
                 {
@@ -33,7 +40,7 @@ internal static class LoggingDecorator
             }
             else
             {
-                using (LogContext.PushProperty("Error", result.Error, true))
+                using (LogContext.PushProperty("Error", error, true))
                 {
                     logger.LogError("Command {Command} processed with error", name);
                 }
@@ -62,7 +69,14 @@ internal static class LoggingDecorator
 
             Result<TResponse> result = await innerHandler.Handle(command, cancellationToken);
 
-            if (result.IsSuccess)
+            Error? error = result switch
+            {
+                TResponse => null,
+                Error failure => failure,
+                _ => Error.NullValue
+            };
+
+            if (error is null)
             {
                 if (logger.IsEnabled(LogLevel.Information))
                 {
@@ -71,7 +85,7 @@ internal static class LoggingDecorator
             }
             else
             {
-                using (LogContext.PushProperty("Error", result.Error, true))
+                using (LogContext.PushProperty("Error", error, true))
                 {
                     logger.LogError("Command {Command} processed with error", name);
                 }
@@ -100,7 +114,14 @@ internal static class LoggingDecorator
 
             Result<TResponse> result = await innerHandler.Handle(query, cancellationToken);
 
-            if (result.IsSuccess)
+            Error? error = result switch
+            {
+                TResponse => null,
+                Error failure => failure,
+                _ => Error.NullValue
+            };
+
+            if (error is null)
             {
                 if (logger.IsEnabled(LogLevel.Information))
                 {
@@ -109,7 +130,7 @@ internal static class LoggingDecorator
             }
             else
             {
-                using (LogContext.PushProperty("Error", result.Error, true))
+                using (LogContext.PushProperty("Error", error, true))
                 {
                     logger.LogError("Query {Query} processed with error", name);
                 }

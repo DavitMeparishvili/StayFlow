@@ -4,7 +4,7 @@ One controller per feature in `src/Bookify.Api/Controllers/{Feature}/{Feature}Co
 
 **Style:** resolve the specific `ICommandHandler<...>` / `IQueryHandler<...>` interfaces in the constructor. This mirrors the `clean-architecture` reference, which resolves the handler per endpoint. There is no `ISender`; MediatR has been removed.
 
-Post-union (`/migrate-to-union-results`): replace every `result.IsSuccess` / `result.IsFailure` / `result.Error` with a `switch` over the case type, `Error`, and `null`; the union has no `Error` property and its `Value` is `object?`.
+Results are C# 15 unions: translate every result with an exhaustive `switch` over the success type, `Error`, and `null`. The union has no `Error` property and its `Value` is `object?`, so never use `IsSuccess`/`IsFailure`/`result.Value` in a controller.
 
 ## Feature controller
 
@@ -47,7 +47,12 @@ public class BookingsController : ControllerBase
             new GetBookingQuery(id),
             cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound();
+        return result switch
+        {
+            BookingResponse booking => Ok(booking),
+            Error error => NotFound(error),
+            null => NotFound()
+        };
     }
 
     [HttpPost]
@@ -59,12 +64,12 @@ public class BookingsController : ControllerBase
 
         Result<Guid> result = await _reserveBookingHandler.Handle(command, cancellationToken);
 
-        if (result.IsFailure)
+        return result switch
         {
-            return BadRequest(result.Error);
-        }
-
-        return CreatedAtAction(nameof(GetBooking), new { id = result.Value }, result.Value);
+            Guid id => CreatedAtAction(nameof(GetBooking), new { id }, id),
+            Error error => BadRequest(error),
+            null => BadRequest(Error.NullValue)
+        };
     }
 
     [HttpPost("{id}/cancel")]
@@ -74,7 +79,12 @@ public class BookingsController : ControllerBase
             new CancelBookingCommand(id),
             cancellationToken);
 
-        return result.IsFailure ? BadRequest(result.Error) : NoContent();
+        return result switch
+        {
+            Success => NoContent(),
+            Error error => BadRequest(error),
+            null => BadRequest(Error.NullValue)
+        };
     }
 }
 ```
@@ -120,7 +130,7 @@ internal static class ReserveBookingRequestExtensions
 - Routes are lowercase and plural under `api/v{version:apiVersion}/`; no leading slash.
 - Match the existing route style (`{id}`, not `{id:guid}`) unless you are deliberately tightening a route.
 - `[Authorize]` at class level for feature controllers (Bookings/Apartments/Reviews). `UsersController` uses per-action `[HasPermission]` / `[AllowAnonymous]`; follow that pattern for auth endpoints.
-- Translate results explicitly to the endpoint's semantics; there is no global `Error`-to-status mapper. `NotFound()` for a missing read, `BadRequest(result.Error)` for a rejected command, `Unauthorized(result.Error)` for a failed login. `Bookings` uses `CreatedAtAction` when the command returns an id; `Users` returns `Ok(result.Value)` — match the nearest controller.
+- Translate results explicitly to the endpoint's semantics; there is no global `Error`-to-status mapper. `NotFound(error)` for a missing read, `BadRequest(error)` for a rejected command, `Unauthorized(error)` for a failed login; include a `null` arm at every boundary. `Bookings` uses `CreatedAtAction` when the command returns an id; `Users` returns `Ok(value)` — match the nearest controller.
 - Name the action after the use case (`CancelBooking`), not `Post` or `Update`.
 - Map request records with `request.ToCommand()`; never construct a command inline from a request and never add a mapping library. `/migrate-to-request-mapping` migrates existing slices.
 - No repositories, `DbContext`, business rules, or domain-event publishing in the controller.

@@ -12,28 +12,30 @@ public readonly record struct Success
     public static Success Value => default;
 }
 
-public union Result(Success, Error)
+public union Result(Success, Error) : IEquatable<Result>
 {
-    public bool IsSuccess => this is Success;
+    public bool Equals(Result other) => Equals(Value, other.Value);
+
+    public override bool Equals(object? obj) => obj is Result other && Equals(other);
+
+    public override int GetHashCode() => Value?.GetHashCode() ?? 0;
+
+    public static bool operator ==(Result left, Result right) => left.Equals(right);
+
+    public static bool operator !=(Result left, Result right) => !left.Equals(right);
 }
 
-public union Result<T>(T, Error)
+public union Result<T>(T, Error) : IEquatable<Result<T>>
 {
-    public bool IsSuccess => this is T;
+    public bool Equals(Result<T> other) => Equals(Value, other.Value);
 
-    public Result<TOut> Map<TOut>(Func<T, TOut> map) => this switch
-    {
-        T value => map(value),
-        Error error => error,
-        null => Error.NullValue
-    };
+    public override bool Equals(object? obj) => obj is Result<T> other && Equals(other);
 
-    public Result<TOut> Bind<TOut>(Func<T, Result<TOut>> bind) => this switch
-    {
-        T value => bind(value),
-        Error error => error,
-        null => Error.NullValue
-    };
+    public override int GetHashCode() => Value?.GetHashCode() ?? 0;
+
+    public static bool operator ==(Result<T> left, Result<T> right) => left.Equals(right);
+
+    public static bool operator !=(Result<T> left, Result<T> right) => !left.Equals(right);
 }
 ```
 
@@ -392,13 +394,11 @@ because multiple case types can use this value type. Specify a custom type class
 | `Result<Guid> ok = Guid.NewGuid();` | Compiles; implicit conversion. |
 | `Result<Guid> bad = new Error(...);` | Compiles; implicit conversion. |
 | `result switch { Guid id => ..., Error e => ..., null => ... }` | Exhaustive and correct. |
-| `public bool IsSuccess => this is T;` | Compiles and works. |
-| `default(Result<Guid>)` | `is null` is true; `IsSuccess` false. |
+| `default(Result<Guid>)` | `is null` is true; the `null` switch arm matches. |
 | `Result<Error>` | CS0457 ambiguous conversion. |
 | `Result<object>` with an `Error` | Matches the `Error` arm first; case order matters. Avoid. |
 | JSON round-trip of `Result<T>` | Throws `JsonException` (ambiguous). |
 | JSON round-trip of `CachedSuccess<T>` | Works. |
-| `Map` / `Bind` methods in a union body | Compile and work. |
 
 ## Migration checklist
 

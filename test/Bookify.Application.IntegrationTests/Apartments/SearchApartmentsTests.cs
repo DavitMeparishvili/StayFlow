@@ -26,8 +26,9 @@ public class SearchApartmentsTests : BaseIntegrationTest
         Result<IReadOnlyList<ApartmentResponse>> result = await handler.Handle(query, default);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEmpty();
+        IReadOnlyList<ApartmentResponse> apartments = ResultAssertions.AssertSuccess(result);
+
+        apartments.Should().BeEmpty();
     }
 
     [Fact]
@@ -43,7 +44,8 @@ public class SearchApartmentsTests : BaseIntegrationTest
         Result<IReadOnlyList<ApartmentResponse>> result = await handler.Handle(query, default);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeEmpty();
+        IReadOnlyList<ApartmentResponse> apartments = ResultAssertions.AssertSuccess(result);
+
+        apartments.Should().NotBeEmpty();
     }
 }

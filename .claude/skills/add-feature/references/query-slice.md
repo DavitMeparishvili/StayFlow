@@ -2,7 +2,7 @@
 
 Files go in `src/Bookify.Application/{Feature}/{UseCase}/`. Queries are reads: no validator, no domain events, no `SaveChangesAsync`.
 
-Post-union (`/migrate-to-union-results`): return the DTO or `{Entity}Errors.NotFound` directly; the `Result.Failure<T>` examples below are class-era.
+`Result<T>` is a C# 15 union: return the DTO or `{Entity}Errors.NotFound` directly. Never use `Result.Failure<T>`, `.IsFailure`, or `.Error`.
 
 ## Query
 
@@ -31,7 +31,7 @@ public sealed record GetBookingQuery(Guid BookingId) : ICachedQuery<BookingRespo
 }
 ```
 
-Use `ICachedQuery` only for a hot read whose key can be enumerated for invalidation. `QueryCachingDecorator` caches successful results and does not invalidate anything.
+Use `ICachedQuery` only for a hot read whose key can be enumerated for invalidation. `QueryCachingDecorator` caches successful results in a `CachedSuccess<T>` envelope (System.Text.Json cannot round-trip a multi-case union) and does not invalidate anything.
 
 ## Response DTOs
 
@@ -108,7 +108,7 @@ internal sealed class GetBookingQueryHandler
 
         if (booking is null || booking.UserId != _userContext.UserId)
         {
-            return Result.Failure<BookingResponse>(BookingErrors.NotFound);
+            return BookingErrors.NotFound;
         }
 
         return booking;
@@ -120,7 +120,7 @@ Rules:
 
 - Never return domain entities; project with SQL aliases into the slice DTO.
 - Parameterize everything (`@BookingId`); never interpolate input.
-- A missing row for a single-item query returns `Result.Failure<T>({Entity}Errors.NotFound)`. A list query returns an empty list.
+- A missing row for a single-item query returns `{Entity}Errors.NotFound` directly (the union converts it). A list query returns an empty list.
 - Filter user-owned rows by `IUserContext.UserId`; return `NotFound` rather than leaking existence.
 - Existing handlers do not pass the token into Dapper. If you need cancellation, use `new CommandDefinition(sql, parameters, cancellationToken: cancellationToken)`.
 - Do not use EF Core for reads unless the query genuinely needs change tracking (it normally doesn't).
@@ -154,4 +154,4 @@ await _cacheService.RemoveAsync($"bookings-{booking.Id}", cancellationToken);
 ```
 
 - If the key cannot be enumerated, do not cache the query.
-- Known gap: `ConfirmBooking`/`CancelBooking` mutate `GetBooking`'s cached data without invalidating it. Add the missing `RemoveAsync` when you touch those slices; do not copy the gap.
+- `ConfirmBooking`/`CancelBooking` already invalidate `bookings-{id}`; keep new mutating commands consistent with that pattern.

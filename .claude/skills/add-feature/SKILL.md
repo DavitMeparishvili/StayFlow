@@ -14,7 +14,7 @@ MediatR is no longer free and has been removed from Bookify (`/migrate-off-media
 
 ## Prerequisite: union results
 
-After `/migrate-to-union-results`, `Result` is a C# 15 union. Return `Error`/values directly, pattern-match in controllers and tests, and never use `Result.Failure`, `.IsFailure`, or `.Error`. The class-era snippets in this skill and its references are pre-union; the union skill has the current patterns.
+`Result`/`Result<T>` are C# 15 unions (`Success`/`Error`, `T`/`Error`). Return `Error`/values directly, pattern-match with a `null` arm in controllers and tests, and never use `Result.Failure`, `Result.Success`, `.IsFailure`, or `.Error`. The union's `Value` is `object?`; use pattern matching instead. See `/migrate-to-union-results` for the verified patterns.
 
 ## Workflow
 
@@ -41,7 +41,7 @@ After `/migrate-to-union-results`, `Result` is a C# 15 union. Return `Error`/val
 - **Queries:** Dapper via `ISqlConnectionFactory`, parameterized SQL, project directly into a per-slice response DTO, never return domain entities. Filter user-owned data with `IUserContext`.
 - **Validators check shape, not business rules.** The validation decorator runs for command handlers and throws `ValidationException`; the API middleware returns 400 ProblemDetails. Commands carrying only an id (such as `ConfirmBookingCommand`) do not need a validator.
 - **Domain events:** raise them inside Domain factories/methods (`RaiseDomainEvent`). The outbox job dispatches them later through `IDomainEventsDispatcher`. Do not publish from a command handler.
-- **Caching:** implement `ICachedQuery<T>` for hot reads. Its `CacheKey` must be stable. Every command that mutates that data calls `ICacheService.RemoveAsync` with the same key — caching never invalidates automatically. `QueryCachingDecorator` is the only caching layer; do not add a pipeline behavior. Known gap: `ConfirmBooking`/`CancelBooking` mutate `GetBooking`'s cached data without invalidating it; fix that when touching those slices rather than copying it.
+- **Caching:** implement `ICachedQuery<T>` for hot reads. Its `CacheKey` must be stable. Every command that mutates that data calls `ICacheService.RemoveAsync` with the same key — caching never invalidates automatically. `QueryCachingDecorator` is the only caching layer; do not add a pipeline behavior. `ConfirmBooking`/`CancelBooking` invalidate `bookings-{id}`; follow that pattern for new mutating commands.
 - **Controllers** resolve the handler interface directly and translate the result. No business logic, no repository access.
 
 ## Naming reference

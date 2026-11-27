@@ -8,7 +8,7 @@ argument-hint: <entity description, e.g. "Review with a rating and comment" or "
 
 Wire the entity through every layer, following the existing `Booking`, `Review`, and `User` slices. `Apartment` is the exception: it has a public constructor for seeding and no factory.
 
-Post-union (`/migrate-to-union-results`): `Result<T>` is a union; factories return the error or value directly (`return ReviewErrors.NotEligible;`, `return review;`). The `Result.Failure` examples below are class-era.
+`Result<T>` is a C# 15 union: factories return the error or value directly (`return ReviewErrors.NotEligible;`, `return review;`). Never use `Result.Failure`, `.IsFailure`, `.Error`, or the union's `object?`-typed `Value`.
 
 ## Workflow
 
@@ -42,7 +42,7 @@ public sealed record Rating
     {
         if (value is < 1 or > 5)
         {
-            return Result.Failure<Rating>(Invalid);
+            return Invalid;
         }
 
         return new Rating(value);
@@ -104,7 +104,7 @@ public sealed class Review : Entity
     {
         if (booking.Status != BookingStatus.Completed)
         {
-            return Result.Failure<Review>(ReviewErrors.NotEligible);
+            return ReviewErrors.NotEligible;
         }
 
         var review = new Review(
@@ -180,6 +180,7 @@ Only add the methods the use cases need. Load aggregates whole; queries that bac
 ## EF configuration
 
 ```csharp
+using Bookify.Domain.Abstractions;
 using Bookify.Domain.Apartments;
 using Bookify.Domain.Bookings;
 using Bookify.Domain.Reviews;
@@ -198,7 +199,7 @@ internal sealed class ReviewConfiguration : IEntityTypeConfiguration<Review>
         builder.HasKey(review => review.Id);
 
         builder.Property(review => review.Rating)
-            .HasConversion(rating => rating.Value, value => Rating.Create(value).Value);
+            .HasConversion(rating => rating.Value, value => ToRating(value));
 
         builder.Property(review => review.Comment)
             .HasMaxLength(200)
@@ -208,6 +209,15 @@ internal sealed class ReviewConfiguration : IEntityTypeConfiguration<Review>
             .WithMany()
             .HasForeignKey(review => review.BookingId);
     }
+
+    private static Rating ToRating(int value) => Rating.Create(value) switch
+    {
+        Rating rating => rating,
+        Error error => throw new InvalidOperationException(
+            $"Stored rating value {value} is invalid: {error.Code}"),
+        null => throw new InvalidOperationException(
+            $"Stored rating value {value} produced a default result")
+    };
 }
 ```
 

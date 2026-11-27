@@ -10,7 +10,7 @@ Bookify expects layered coverage. Read the target code first, then mirror the cl
 
 ## Workflow
 
-1. **Locate the slice.** Find the command/query, handler, validator, aggregate, and controller. List every outcome: each guard clause (`Result.Failure(...)`), each domain failure, and the happy path.
+1. **Locate the slice.** Find the command/query, handler, validator, aggregate, and controller. List every outcome: each error return (`return {Entity}Errors.X;`), each domain failure, and the happy path.
 2. **Check what exists** in the five test projects (see below). Extend an existing class instead of duplicating it.
 3. **Handler unit tests** — one test per failure branch plus a happy path. Mock repositories and `IUnitOfWork` with NSubstitute; use the `ApartmentData` / `UserData` factories.
 4. **Validator tests** — one failing case per rule plus a fully valid command. Use `FluentValidation.TestHelper`.
@@ -31,7 +31,7 @@ Bookify expects layered coverage. Read the target code first, then mirror the cl
 
 ## Union results
 
-If `/migrate-to-union-results` has landed, assert through pattern matching (`AssertSuccess` / `AssertFailure` helpers in that skill), not `.Error`/`.IsSuccess`. The union's `Value` is `object?`; never use it for typed assertions.
+`Result`/`Result<T>` are C# 15 unions. Assert through the `ResultAssertions` helpers (`AssertSuccess` / `AssertFailure`), which live in both `Bookify.Application.UnitTests/ResultAssertions.cs` and `Bookify.Application.IntegrationTests/ResultAssertions.cs`; never use `.Error`, `.IsFailure`, or the union's `object?`-typed `Value`.
 
 ## Naming and structure
 
@@ -41,7 +41,7 @@ If `/migrate-to-union-results` has landed, assert through pattern matching (`Ass
 - Functional/integration class: `{Feature}Tests` or `{UseCase}Tests`.
 - Method names: `Handle_Should_{Outcome}_When{Condition}` for handlers; `{Action}_Should_{Outcome}_When{Condition}` elsewhere.
 - Every test uses `// Arrange` / `// Act` / `// Assert`.
-- Assert exact domain errors (`result.Error.Should().Be(BookingErrors.NotFound)`), not just `IsFailure`.
+- Assert exact domain errors (`ResultAssertions.AssertFailure(result).Should().Be(BookingErrors.NotFound)`), not just a failure flag.
 - Verify side effects (`Received(1).Add(...)`, `Received(1).SaveChangesAsync(...)`) where the handler's job is persistence.
 - Do not mock the DbContext or the messaging infrastructure; mock only interfaces (`I*Repository`, `IUnitOfWork`, `IDateTimeProvider`, `IUserContext`, external services).
 - Do not add MediatR types to tests. Resolve project-owned handlers directly.

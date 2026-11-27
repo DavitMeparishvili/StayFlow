@@ -10,7 +10,7 @@ Bookify is a DDD + Clean Architecture reference application for apartment bookin
 
 ## Architecture (dependencies point inward)
 
-- **Bookify.Domain** — entities (private parameterless ctor for EF, private setters, static factories), value objects, `Result`/`Error`, domain events (`IDomainEvent` marker + `IDomainEventHandler<T>`), repository interfaces. `Result` is a class today; `/migrate-to-union-results` replaces it with a C# 15 union now that the TFM is `net11.0`. No EF Core, Application, Infrastructure, or Api types, and no messaging-library types.
+- **Bookify.Domain** — entities (private parameterless ctor for EF, private setters, static factories), value objects, `Result`/`Success`/`Error`, domain events (`IDomainEvent` marker + `IDomainEventHandler<T>`), repository interfaces. `Result`/`Result<T>` are C# 15 unions over `Success` or a value, and `Error`; consume them with pattern matching. No EF Core, Application, Infrastructure, or Api types, and no messaging-library types.
 - **Bookify.Application** — one folder per use case under `{Feature}/{UseCase}/`: command/query, handler, validator (when input needs shape checks), response DTO, domain-event handler. Project-owned `ICommand`/`IQuery` + `ICommandHandler`/`IQueryHandler`; no MediatR. Writes use repositories + `IUnitOfWork`; reads use Dapper via `ISqlConnectionFactory`. References Domain only.
 - **Bookify.Infrastructure** — EF Core + PostgreSQL (snake_case), `IEntityTypeConfiguration` classes, repositories, Dapper connection factory, Redis cache, Keycloak auth, Quartz outbox, `DomainEvents` dispatcher, migrations. References Application.
 - **Bookify.Api** — thin MVC controllers (handler interfaces directly), request records, API versioning, permission attributes, exception middleware, Swagger, health checks. References Application + Infrastructure.
@@ -20,13 +20,13 @@ Bookify is a DDD + Clean Architecture reference application for apartment bookin
 ## Conventions
 
 - **CQRS via project-owned handlers.** Handlers are `internal sealed`, named `{UseCase}CommandHandler` / `{UseCase}QueryHandler`, discovered by Scrutor scanning in `Application/DependencyInjection`, and wrapped by validation/logging/caching decorators registered with `services.Decorate(...)` (last `Decorate` is outermost: commands log → validate → handle, queries log → cache → handle). Never add MediatR types or packages.
-- **Commands** change state: load through a repository, put business rules in the Domain, call `IUnitOfWork.SaveChangesAsync`, and return `Result`/`Result<T>`. Expected failures use a `{Feature}Errors` value; never throw for them.
+- **Commands** change state: load through a repository, put business rules in the Domain, call `IUnitOfWork.SaveChangesAsync`, and return `Result`/`Result<T>`. Expected failures return a `{Feature}Errors` value directly (the union converts implicitly); never throw for them. Void success is `Success.Value`.
 - **Queries** are reads: Dapper + `ISqlConnectionFactory`, parameterized SQL, snake_case columns aliased to PascalCase DTO properties. Filter user-owned data by `IUserContext.UserId` (or `IdentityId` when the query is identity-based).
 - **Validation.** Commands with user-supplied shape get an internal `{Command}Validator : AbstractValidator<T>`; the validation decorator throws `ValidationException`, which the API middleware maps to 400 ProblemDetails. Do not re-check input shape in handlers; domain invariants still belong in the Domain.
 - **Domain events are asynchronous.** `ApplicationDbContext.SaveChangesAsync` writes them to `outbox_messages`; the Quartz `ProcessOutboxMessagesJob` dispatches them through the project-owned `IDomainEventsDispatcher`. Raise events in the Domain; do not publish directly from a handler.
 - **Time.** Inject `IDateTimeProvider` in Application/Infrastructure; Domain methods accept `DateTime utcNow`. No `DateTime.UtcNow`/`DateTime.Now` in Domain or Application.
-- **Caching.** Cached reads implement `ICachedQuery<T>` (`CacheKey`, `Expiration`); `QueryCachingDecorator` handles the read. Any command that mutates cached data must call `ICacheService.RemoveAsync` for the same key(s). Known gap: `ConfirmBooking`/`CancelBooking` do not invalidate `GetBooking`; fix it when touching those slices.
-- **Controllers.** `[ApiController]`, `[ApiVersion(ApiVersions.V1)]`, route `api/v{version:apiVersion}/{feature}`, class-level `[Authorize]` or `[AllowAnonymous]` (Users uses per-action attributes); translate results explicitly (`Ok(result.Value)`, `NotFound()`, `BadRequest(result.Error)`, `CreatedAtAction`, `Unauthorized`). No business logic.
+- **Caching.** Cached reads implement `ICachedQuery<T>` (`CacheKey`, `Expiration`); `QueryCachingDecorator` caches a `CachedSuccess<T>` envelope (never the union). Any command that mutates cached data must call `ICacheService.RemoveAsync` for the same key(s); `ConfirmBooking`/`CancelBooking` invalidate `bookings-{id}`.
+- **Controllers.** `[ApiController]`, `[ApiVersion(ApiVersions.V1)]`, route `api/v{version:apiVersion}/{feature}`, class-level `[Authorize]` or `[AllowAnonymous]` (Users uses per-action attributes); translate results with an exhaustive `switch` over the success type, `Error`, and `null` (`Ok(value)`, `NotFound(error)`, `BadRequest(error)`, `CreatedAtAction`, `Unauthorized`). No business logic.
 - **Request mapping.** Request records map to commands with an explicit `internal static class {Request}Extensions` in the same folder/namespace: `{Command} command = request.ToCommand();`. Pure field copy with named constructor arguments; the request is the receiver, never the command. Declare the command type explicitly (`var` fails `IDE0008`). No AutoMapper/Mapster. See `/migrate-to-request-mapping`.
 - **Authorization.** `[HasPermission(Permissions.X)]` with a constant in `Controllers/Permissions.cs`; roles live in `Roles.cs`.
 - **Persistence.** Configurations auto-apply from `Infrastructure/Configurations`; `UseSnakeCaseNamingConvention()`; entities hold FK ids and owned value objects, not navigation collections. Migrations live in `Infrastructure/Migrations`.
@@ -56,7 +56,7 @@ docker compose up -d             # PostgreSQL, Keycloak, Redis, Seq
 - Never use `DateTime.UtcNow` outside `Infrastructure/Clock`.
 - Never add `LangVersion=preview` or preview features.
 - **MediatR is not free.** Do not add MediatR packages or types; migrate existing usage with `/migrate-off-mediatr`.
-- **Union results are C# 15.** The solution targets `net11.0`, so `union` is available; migrate `Result` through `/migrate-to-union-results` rather than ad-hoc. After that migration, do not reintroduce the class-era `Result.Success`/`Result.Failure`/`IsFailure`/`Error` APIs.
+- **Results are C# 15 unions.** `Result`/`Result<T>` are unions (`Success`/`Error` cases; `T`/`Error` for the generic form). Return a value or an `Error` directly, and pattern-match at boundaries with a `null` arm. Never reintroduce the class-era `Result.Success`/`Result.Failure`/`IsFailure`/`Result.Error` APIs, and never read the union's `Value` (typed `object?`). Do not cache a union; use `CachedSuccess<T>`.
 - New repositories are the only DI change a feature normally needs: register them in `Infrastructure/DependencyInjection.AddPersistence`.
 
 ## Skills
@@ -73,7 +73,7 @@ docker compose up -d             # PostgreSQL, Keycloak, Redis, Seq
 | `/migrate-off-mediatr` | Replace MediatR with project-owned handlers, Scrutor decorators, and a domain-event dispatcher |
 | `/migrate-to-request-mapping` | Replace inline request→command construction in controllers with explicit `{Request}Extensions.ToCommand()` mappings |
 | `/upgrade-dotnet` | Upgrade the SDK, target frameworks, packages, and Docker images |
-| `/migrate-to-union-results` | Replace `Result`/`Result<T>` with C# 15 union types after the .NET 11 upgrade |
+| `/migrate-to-union-results` | The C# 15 union `Result` migration (already applied) and its verified patterns |
 
 Agents: `dotnet-reviewer` (read-only review), `dotnet-check-runner` (build/test output isolation), `legacy-csharp-scanner` (modernization scan).
 

@@ -27,11 +27,11 @@ public class ReviewsController : ControllerBase
 
         Result result = await _addReviewHandler.Handle(command, cancellationToken);
 
-        if (result.IsFailure)
+        return result switch
         {
-            return BadRequest(result.Error);
-        }
-
-        return Ok();
+            Success => Ok(),
+            Error error => BadRequest(error),
+            null => BadRequest(Error.NullValue)
+        };
     }
 }

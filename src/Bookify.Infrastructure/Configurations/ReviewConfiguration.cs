@@ -1,4 +1,5 @@
-﻿using Bookify.Domain.Apartments;
+﻿using Bookify.Domain.Abstractions;
+using Bookify.Domain.Apartments;
 using Bookify.Domain.Bookings;
 using Bookify.Domain.Reviews;
 using Bookify.Domain.Users;
@@ -16,7 +17,7 @@ internal sealed class ReviewConfiguration : IEntityTypeConfiguration<Review>
         builder.HasKey(review => review.Id);
 
         builder.Property(review => review.Rating)
-            .HasConversion(rating => rating.Value, value => Rating.Create(value).Value);
+            .HasConversion(rating => rating.Value, value => ToRating(value));
 
         builder.Property(review => review.Comment)
             .HasMaxLength(200)
@@ -34,4 +35,13 @@ internal sealed class ReviewConfiguration : IEntityTypeConfiguration<Review>
             .WithMany()
             .HasForeignKey(review => review.UserId);
     }
+
+    private static Rating ToRating(int value) => Rating.Create(value) switch
+    {
+        Rating rating => rating,
+        Error error => throw new InvalidOperationException(
+            $"Stored rating value {value} is invalid: {error.Code}"),
+        null => throw new InvalidOperationException(
+            $"Stored rating value {value} produced a default result")
+    };
 }

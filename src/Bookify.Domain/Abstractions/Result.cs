@@ -1,57 +1,32 @@
-﻿using System.Diagnostics.CodeAnalysis;
+﻿namespace Bookify.Domain.Abstractions;
 
-namespace Bookify.Domain.Abstractions;
-
-public class Result
+public readonly record struct Success
 {
-    public Result(bool isSuccess, Error error)
-    {
-        if (isSuccess && error != Error.None)
-        {
-            throw new InvalidOperationException();
-        }
-
-        if (!isSuccess && error == Error.None)
-        {
-            throw new InvalidOperationException();
-        }
-
-        IsSuccess = isSuccess;
-        Error = error;
-    }
-
-    public bool IsSuccess { get; }
-
-    public bool IsFailure => !IsSuccess;
-
-    public Error Error { get; }
-
-    public static Result Success() => new(true, Error.None);
-
-    public static Result Failure(Error error) => new(false, error);
-
-    public static Result<TValue> Success<TValue>(TValue value) => new(value, true, Error.None);
-
-    public static Result<TValue> Failure<TValue>(Error error) => new(default, false, error);
-
-    public static Result<TValue> Create<TValue>(TValue? value) =>
-        value is not null ? Success(value) : Failure<TValue>(Error.NullValue);
+    public static Success Value => default;
 }
 
-public sealed class Result<TValue> : Result
+public union Result(Success, Error) : IEquatable<Result>
 {
-    private TValue? StoredValue { get; }
+    public bool Equals(Result other) => Equals(Value, other.Value);
 
-    public Result(TValue? value, bool isSuccess, Error error)
-        : base(isSuccess, error)
-    {
-        StoredValue = value;
-    }
+    public override bool Equals(object? obj) => obj is Result other && Equals(other);
 
-    [NotNull]
-    public TValue Value => IsSuccess
-        ? StoredValue!
-        : throw new InvalidOperationException("The value of a failure result can not be accessed.");
+    public override int GetHashCode() => Value?.GetHashCode() ?? 0;
 
-    public static implicit operator Result<TValue>(TValue? value) => Create(value);
+    public static bool operator ==(Result left, Result right) => left.Equals(right);
+
+    public static bool operator !=(Result left, Result right) => !left.Equals(right);
+}
+
+public union Result<T>(T, Error) : IEquatable<Result<T>>
+{
+    public bool Equals(Result<T> other) => Equals(Value, other.Value);
+
+    public override bool Equals(object? obj) => obj is Result<T> other && Equals(other);
+
+    public override int GetHashCode() => Value?.GetHashCode() ?? 0;
+
+    public static bool operator ==(Result<T> left, Result<T> right) => left.Equals(right);
+
+    public static bool operator !=(Result<T> left, Result<T> right) => !left.Equals(right);
 }

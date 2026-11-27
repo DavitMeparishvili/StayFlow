@@ -1,4 +1,5 @@
-﻿using Bookify.Application.Abstractions.Clock;
+﻿using Bookify.Application.Abstractions.Caching;
+using Bookify.Application.Abstractions.Clock;
 using Bookify.Application.Abstractions.Messaging;
 using Bookify.Domain.Abstractions;
 using Bookify.Domain.Bookings;
@@ -10,15 +11,18 @@ internal sealed class CancelBookingCommandHandler : ICommandHandler<CancelBookin
     private readonly IDateTimeProvider _dateTimeProvider;
     private readonly IBookingRepository _bookingRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ICacheService _cacheService;
 
     public CancelBookingCommandHandler(
         IDateTimeProvider dateTimeProvider,
         IBookingRepository bookingRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        ICacheService cacheService)
     {
         _dateTimeProvider = dateTimeProvider;
         _bookingRepository = bookingRepository;
         _unitOfWork = unitOfWork;
+        _cacheService = cacheService;
     }
 
     public async Task<Result> Handle(
@@ -29,18 +33,20 @@ internal sealed class CancelBookingCommandHandler : ICommandHandler<CancelBookin
 
         if (booking is null)
         {
-            return Result.Failure(BookingErrors.NotFound);
+            return BookingErrors.NotFound;
         }
 
         Result result = booking.Cancel(_dateTimeProvider.UtcNow);
 
-        if (result.IsFailure)
+        if (result is Error error)
         {
-            return result;
+            return error;
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result.Success();
+        await _cacheService.RemoveAsync($"bookings-{booking.Id}", cancellationToken);
+
+        return Success.Value;
     }
 }

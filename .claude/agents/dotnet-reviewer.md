@@ -22,11 +22,11 @@ Architecture and conventions:
 - Application uses repositories + `IUnitOfWork` for writes and `ISqlConnectionFactory` + Dapper for reads; no `using Bookify.Infrastructure.*`.
 - Handlers are `internal sealed` and correctly named; validators internal and correctly named; no manual handler/validator registration in the target state.
 - **No new MediatR usage.** Flag `MediatR`, `IRequest`, `IRequestHandler`, `INotification`, `INotificationHandler`, `ISender`, `IPublisher`, `IPipelineBehavior`, or `AddMediatR` as a finding; target is project-owned handlers, Scrutor decorators, and direct handler resolution.
-- Expected failures return `Result`/`Result<T>`; no exceptions for control flow; error codes follow `{FeatureSingular}.{Reason}`. If `/migrate-to-union-results` has landed, flag class-era `Result.Success`/`Failure`/`IsFailure`/`.Error` and require success/`Error`/`null` switch arms.
+- Expected failures return `Result`/`Result<T>` — C# 15 unions; no exceptions for control flow; error codes follow `{FeatureSingular}.{Reason}`. Flag class-era `Result.Success`/`Failure`/`IsFailure`/`.Error`, direct use of the union's `object?` `Value`, and boundary switches missing a success/`Error`/`null` arm. Handlers return the value or `Error` directly; void success is `Success.Value`.
 - Commands validate shape in FluentValidation; business rules live in the Domain.
 - User-owned data is filtered/checked through `IUserContext`.
 - Domain events are raised in the Domain and dispatched through the outbox (`IDomainEventsDispatcher` in the target state, `IPublisher` only while the migration is pending); handlers do not publish directly.
-- Cached queries implement `ICachedQuery<T>` and have matching `ICacheService.RemoveAsync` invalidation in every mutating command.
+- Cached queries implement `ICachedQuery<T>` and have matching `ICacheService.RemoveAsync` invalidation in every mutating command; the cache stores `CachedSuccess<T>`, never the union.
 - `IDateTimeProvider` or a `utcNow` parameter is used; no `DateTime.UtcNow`/`DateTime.Now` in Domain or Application.
 - Controllers are thin, authorized, versioned, and translate results explicitly.
 - EF configurations use snake_case tables, conversions/owned types, and FK-only relationships; applied migrations were not edited.

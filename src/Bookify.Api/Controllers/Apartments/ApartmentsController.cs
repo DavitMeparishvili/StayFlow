@@ -33,6 +33,11 @@ public class ApartmentsController : ControllerBase
             query,
             cancellationToken);
 
-        return Ok(result.Value);
+        return result switch
+        {
+            IReadOnlyList<ApartmentResponse> apartments => Ok(apartments),
+            Error error => BadRequest(error),
+            null => BadRequest(Error.NullValue)
+        };
     }
 }

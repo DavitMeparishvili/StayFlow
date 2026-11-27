@@ -29,6 +29,8 @@ public class GetBookingTests : BaseIntegrationTest
         Result<BookingResponse> result = await handler.Handle(query, default);
 
         // Assert
-        result.Error.Should().Be(BookingErrors.NotFound);
+        Error error = ResultAssertions.AssertFailure(result);
+
+        error.Should().Be(BookingErrors.NotFound);
     }
 }

@@ -14,13 +14,14 @@ Stack: xUnit + FluentAssertions + NSubstitute. Global usings only include `Xunit
 
 Messaging style: resolve project-owned handler interfaces directly. There is no `ISender`; MediatR has been removed.
 
-Post-union (`/migrate-to-union-results`): replace `result.Error` / `result.IsSuccess` with `AssertSuccess` / `AssertFailure` switch helpers; `.Value` is `object?` and `.Error` does not exist on the union.
+Results are C# 15 unions: assert with `ResultAssertions.AssertSuccess` / `AssertFailure` switch helpers (one `ResultAssertions.cs` in `Bookify.Application.UnitTests` and one in `Bookify.Application.IntegrationTests`). `.Value` is `object?` and `.Error` does not exist on the union.
 
 ## Handler unit tests
 
 `test/Bookify.Application.UnitTests/{Feature}/{UseCase}Tests.cs`. Bookify names the class after the use case (for example `ReserveBookingTests`), not `...HandlerTests`. Note: `ConfirmBookingTests` exists today only under `test/Bookify.Application.IntegrationTests/Bookings/`; the example below is the unit-test shape to create, not a file that already exists.
 
 ```csharp
+using Bookify.Application.Abstractions.Caching;
 using Bookify.Application.Abstractions.Clock;
 using Bookify.Application.Bookings.ConfirmBooking;
 using Bookify.Domain.Abstractions;
@@ -47,7 +48,8 @@ public class ConfirmBookingTests
         _handler = new ConfirmBookingCommandHandler(
             dateTimeProviderMock,
             _bookingRepositoryMock,
-            _unitOfWorkMock);
+            _unitOfWorkMock,
+            Substitute.For<ICacheService>());
     }
 
     [Fact]
@@ -64,12 +66,14 @@ public class ConfirmBookingTests
             CancellationToken.None);
 
         // Assert
-        result.Error.Should().Be(BookingErrors.NotFound);
+        Error error = ResultAssertions.AssertFailure(result);
+
+        error.Should().Be(BookingErrors.NotFound);
     }
 }
 ```
 
-Cover every failure branch plus the happy path. Assert the exact domain error (`result.Error.Should().Be(...)`) and verify persistence/interactions (`_bookingRepositoryMock.Received(1).Add(...)`, `await _unitOfWorkMock.Received(1).SaveChangesAsync(...)`). Reuse the `ApartmentData` / `UserData` factories instead of rebuilding aggregates.
+Cover every failure branch plus the happy path. Assert the exact domain error (`ResultAssertions.AssertFailure(result).Should().Be(...)`) and verify persistence/interactions (`_bookingRepositoryMock.Received(1).Add(...)`, `await _unitOfWorkMock.Received(1).SaveChangesAsync(...)`). Reuse the `ApartmentData` / `UserData` factories instead of rebuilding aggregates.
 
 ## Validator tests
 
@@ -111,6 +115,7 @@ Cover one failing case per rule plus a fully valid command (`ShouldNotHaveAnyVal
 `test/Bookify.Domain.UnitTests/{Feature}/{Entity}Tests.cs`. Inherit `BaseTest` to use `AssertDomainEventWasPublished<T>`.
 
 ```csharp
+using Bookify.Domain.Abstractions;
 using Bookify.Domain.Bookings;
 using Bookify.Domain.Bookings.Events;
 using Bookify.Domain.UnitTests.Infrastructure;
@@ -130,7 +135,7 @@ public class BookingTests : BaseTest
         Result result = booking.Confirm(DateTime.UtcNow);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        (result is Success).Should().BeTrue();
 
         BookingConfirmedDomainEvent domainEvent =
             AssertDomainEventWasPublished<BookingConfirmedDomainEvent>(booking);
@@ -173,7 +178,9 @@ public class ConfirmBookingTests : BaseIntegrationTest
         Result result = await handler.Handle(command, CancellationToken.None);
 
         // Assert
-        result.Error.Should().Be(BookingErrors.NotFound);
+        Error error = ResultAssertions.AssertFailure(result);
+
+        error.Should().Be(BookingErrors.NotFound);
     }
 }
 ```

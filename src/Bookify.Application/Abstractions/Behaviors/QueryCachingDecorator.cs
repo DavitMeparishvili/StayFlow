@@ -21,20 +21,20 @@ internal sealed class QueryCachingDecorator<TQuery, TResponse>(
             return await innerHandler.Handle(query, cancellationToken);
         }
 
-        Result<TResponse>? cachedResult = await cacheService.GetAsync<Result<TResponse>>(
+        CachedSuccess<TResponse>? cached = await cacheService.GetAsync<CachedSuccess<TResponse>>(
             cachedQuery.CacheKey,
             cancellationToken);
 
         string name = typeof(TQuery).Name;
 
-        if (cachedResult is not null)
+        if (cached is not null)
         {
             if (logger.IsEnabled(LogLevel.Information))
             {
                 logger.LogInformation("Cache hit for {Query}", name);
             }
 
-            return cachedResult;
+            return cached.Value;
         }
 
         if (logger.IsEnabled(LogLevel.Information))
@@ -44,11 +44,11 @@ internal sealed class QueryCachingDecorator<TQuery, TResponse>(
 
         Result<TResponse> result = await innerHandler.Handle(query, cancellationToken);
 
-        if (result.IsSuccess)
+        if (result is TResponse value)
         {
             await cacheService.SetAsync(
                 cachedQuery.CacheKey,
-                result,
+                new CachedSuccess<TResponse>(value),
                 cachedQuery.Expiration,
                 cancellationToken);
         }
@@ -56,3 +56,5 @@ internal sealed class QueryCachingDecorator<TQuery, TResponse>(
         return result;
     }
 }
+
+internal sealed record CachedSuccess<T>(T Value);

@@ -4,7 +4,7 @@ Files go in `src/Bookify.Application/{Feature}/{UseCase}/`. Replace `{Feature}` 
 
 Messaging style: project-owned `ICommand`/`ICommandHandler` with no MediatR base types. Handlers are discovered by Scrutor and wrapped by the validation/logging decorators.
 
-Post-union (`/migrate-to-union-results`): return the `Error` or value directly (`return BookingErrors.NotFound;`, `return booking.Id;`, `return Success.Value;`) and pattern-match a nested `Result` with `if (result is Error error)`. The `Result.Failure`/`Result.Success` examples below are class-era.
+`Result`/`Result<T>` are C# 15 unions: return the `Error` or the value directly (`return BookingErrors.NotFound;`, `return booking.Id;`, `return Success.Value;`) and pattern-match a nested `Result` with `if (result is Error error)`. Never use `Result.Failure`, `Result.Success`, `.IsFailure`, or `.Error`.
 
 ## Command
 
@@ -52,13 +52,14 @@ internal sealed class ReserveBookingCommandValidator : AbstractValidator<Reserve
 }
 ```
 
-Do not put ownership, existence, or state-transition rules here — those belong in the handler/domain and must return `Result.Failure(...)`.
+Do not put ownership, existence, or state-transition rules here — those belong in the handler/domain and must return a `{Feature}Errors` value.
 
 ## Handler
 
 `internal sealed`, explicit constructor, `_camelCase` fields. Load through a repository, apply domain rules, save through `IUnitOfWork`, return `Result`.
 
 ```csharp
+using Bookify.Application.Abstractions.Caching;
 using Bookify.Application.Abstractions.Clock;
 using Bookify.Application.Abstractions.Messaging;
 using Bookify.Domain.Abstractions;
@@ -71,15 +72,18 @@ internal sealed class CancelBookingCommandHandler : ICommandHandler<CancelBookin
     private readonly IBookingRepository _bookingRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly ICacheService _cacheService;
 
     public CancelBookingCommandHandler(
         IBookingRepository bookingRepository,
         IUnitOfWork unitOfWork,
-        IDateTimeProvider dateTimeProvider)
+        IDateTimeProvider dateTimeProvider,
+        ICacheService cacheService)
     {
         _bookingRepository = bookingRepository;
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
+        _cacheService = cacheService;
     }
 
     public async Task<Result> Handle(
@@ -92,19 +96,21 @@ internal sealed class CancelBookingCommandHandler : ICommandHandler<CancelBookin
 
         if (booking is null)
         {
-            return Result.Failure(BookingErrors.NotFound);
+            return BookingErrors.NotFound;
         }
 
         Result result = booking.Cancel(_dateTimeProvider.UtcNow);
 
-        if (result.IsFailure)
+        if (result is Error error)
         {
-            return result;
+            return error;
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result.Success();
+        await _cacheService.RemoveAsync($"bookings-{booking.Id}", cancellationToken);
+
+        return Success.Value;
     }
 }
 ```

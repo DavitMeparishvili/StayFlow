@@ -20,7 +20,7 @@ C# 15 (.NET 11) unions model `Result` as a closed set: a success value or an `Er
 - Generated unions are structs with a `Value` property of type `object?`; value-type cases are boxed.
 - A type/declaration pattern tests the **contents**: `result switch { T value => ..., Error error => ..., null => ... }`.
 - A switch over all case types is exhaustive; add a `null` arm because `default` contains null.
-- Unions do not add equality, deconstruction, `Map`, or `Bind`. Add computed members or methods in the union body if needed.
+- Unions do not add equality, deconstruction, or `Map`/`Bind`. Bookify adds value equality in the body because `CA1815` requires it; do not add `IsSuccess`/`Map`/`Bind` (unused and unnecessary).
 - `Result<Error>` is a compile error (CS0457, ambiguous conversion); `Result<object>` overlaps with the `Error` case. Avoid success types that are `Error` or a base of it.
 - System.Text.Json serializes a union by its contents but cannot deserialize a multi-object-case union without a custom classifier (`JsonException: ... ambiguous ...`). Do not cache the union; use the envelope below.
 
@@ -38,32 +38,34 @@ public readonly record struct Success
     public static Success Value => default;
 }
 
-public union Result(Success, Error)
+public union Result(Success, Error) : IEquatable<Result>
 {
-    public bool IsSuccess => this is Success;
+    public bool Equals(Result other) => Equals(Value, other.Value);
+
+    public override bool Equals(object? obj) => obj is Result other && Equals(other);
+
+    public override int GetHashCode() => Value?.GetHashCode() ?? 0;
+
+    public static bool operator ==(Result left, Result right) => left.Equals(right);
+
+    public static bool operator !=(Result left, Result right) => !left.Equals(right);
 }
 
-public union Result<T>(T, Error)
+public union Result<T>(T, Error) : IEquatable<Result<T>>
 {
-    public bool IsSuccess => this is T;
+    public bool Equals(Result<T> other) => Equals(Value, other.Value);
 
-    public Result<TOut> Map<TOut>(Func<T, TOut> map) => this switch
-    {
-        T value => map(value),
-        Error error => error,
-        null => Error.NullValue
-    };
+    public override bool Equals(object? obj) => obj is Result<T> other && Equals(other);
 
-    public Result<TOut> Bind<TOut>(Func<T, Result<TOut>> bind) => this switch
-    {
-        T value => bind(value),
-        Error error => error,
-        null => Error.NullValue
-    };
+    public override int GetHashCode() => Value?.GetHashCode() ?? 0;
+
+    public static bool operator ==(Result<T> left, Result<T> right) => left.Equals(right);
+
+    public static bool operator !=(Result<T> left, Result<T> right) => !left.Equals(right);
 }
 ```
 
-Keep `Error` unchanged. `Success.Value` is the void-success case. Do not add a `Value` property (the union already has one, typed `object?`) or an `Error` property; pattern match.
+Keep `Error` unchanged. `Success.Value` is the void-success case. Do not add a `Value` property (the union already has one, typed `object?`), an `Error` property, `IsSuccess`, `Map`, or `Bind`; pattern match. The equality members are required by `CA1815` (generated unions are structs with no synthesized equality) and make `result.Should().Be(error)` work in tests.
 
 ## Handler and domain patterns
 
@@ -234,7 +236,7 @@ private static Error AssertFailure<T>(Result<T> result) => result switch
 
 - Assert errors with `error.Should().Be(BookingErrors.NotFound)`; `Error` stays a record.
 - Never use `result.Error`; the union has no `Error` property.
-- `IsSuccess` exists as a convenience on the union, but prefer pattern matching in tests.
+- The union has no `IsSuccess`; pattern-match through the `AssertSuccess` / `AssertFailure` helpers.
 - Update the existing call sites: `ReserveBookingTests`, `ConfirmBookingTests`, `GetBookingTests`, `SearchApartmentsTests`.
 
 ## Migration order

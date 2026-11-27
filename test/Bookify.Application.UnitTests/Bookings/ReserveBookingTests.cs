@@ -59,7 +59,9 @@ public class ReserveBookingTests
         Result<Guid> result = await _handler.Handle(Command, default);
 
         // Assert
-        result.Error.Should().Be(UserErrors.NotFound);
+        Error error = ResultAssertions.AssertFailure(result);
+
+        error.Should().Be(UserErrors.NotFound);
     }
 
     [Fact]
@@ -80,7 +82,9 @@ public class ReserveBookingTests
         Result<Guid> result = await _handler.Handle(Command, default);
 
         // Assert
-        result.Error.Should().Be(ApartmentErrors.NotFound);
+        Error error = ResultAssertions.AssertFailure(result);
+
+        error.Should().Be(ApartmentErrors.NotFound);
     }
 
     [Fact]
@@ -107,7 +111,9 @@ public class ReserveBookingTests
         Result<Guid> result = await _handler.Handle(Command, default);
 
         // Assert
-        result.Error.Should().Be(BookingErrors.Overlap);
+        Error error = ResultAssertions.AssertFailure(result);
+
+        error.Should().Be(BookingErrors.Overlap);
     }
 
     [Fact]
@@ -138,7 +144,9 @@ public class ReserveBookingTests
         Result<Guid> result = await _handler.Handle(Command, default);
 
         // Assert
-        result.Error.Should().Be(BookingErrors.Overlap);
+        Error error = ResultAssertions.AssertFailure(result);
+
+        error.Should().Be(BookingErrors.Overlap);
     }
 
     [Fact]
@@ -165,7 +173,9 @@ public class ReserveBookingTests
         Result<Guid> result = await _handler.Handle(Command, default);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        Guid bookingId = ResultAssertions.AssertSuccess(result);
+
+        bookingId.Should().NotBeEmpty();
     }
 
     [Fact]
@@ -191,6 +201,8 @@ public class ReserveBookingTests
         Result<Guid> result = await _handler.Handle(Command, default);
 
         // Assert
-        _bookingRepositoryMock.Received(1).Add(Arg.Is<Booking>(b => b.Id == result.Value));
+        Guid bookingId = ResultAssertions.AssertSuccess(result);
+
+        _bookingRepositoryMock.Received(1).Add(Arg.Is<Booking>(b => b.Id == bookingId));
     }
 }
