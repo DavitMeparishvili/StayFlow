@@ -1,0 +1,62 @@
+# Bookify agentic workflow
+
+Adapted from two reference setups:
+
+- `clean-architecture` — workflow skills for a Clean Architecture .NET solution.
+- `MyApp` — path-scoped C# rules, a language-standards skill, and example subagents.
+
+Everything here is rewritten for Bookify's actual stack: CQRS, repositories + `IUnitOfWork` for writes, Dapper for reads, MVC controllers with API versioning, FluentValidation, an outbox processed by Quartz, Redis caching, Keycloak auth, and xUnit + FluentAssertions + NSubstitute + Testcontainers.
+
+MediatR is no longer free. The target style is the `clean-architecture` reference's: project-owned `ICommand`/`IQuery` + handlers, Scrutor scanning, validation/logging/caching decorators, and a project-owned `IDomainEventsDispatcher`. Bookify's shared abstractions still derive from MediatR until `/migrate-off-mediatr` is run; new code must not add MediatR types.
+
+## Skills
+
+| Skill | Invoke with | What it does |
+|---|---|---|
+| **add-feature** | `/add-feature cancel a booking` | Scaffolds a command or query, handler, validator when needed, controller action, and tests. |
+| **add-entity** | `/add-entity review with rating and comment` | Adds value objects/entity, errors, events, repository, EF configuration, DI registration, and migration. |
+| **add-tests** | `/add-tests ConfirmBooking` | Backfills unit, validator, integration, functional, and domain tests. |
+| **add-migration** | `/add-migration Add_Reviews` | Creates and applies an EF Core migration (Infrastructure, Api startup). |
+| **add-background-job** | `/add-background-job delete expired bookings hourly` | Adds a Quartz job with DI registration and a schedule. |
+| **ca-review** | `/ca-review` | Reviews a diff, named files, or a feature against Bookify conventions. |
+| **csharp-standards** | `/csharp-standards` | C# 12–15 catalog and Bookify idioms; load it when writing C#. |
+| **migrate-off-mediatr** | `/migrate-off-mediatr` | Replaces MediatR with project-owned handlers, Scrutor decorators, and a domain-event dispatcher. |
+| **upgrade-dotnet** | `/upgrade-dotnet` | Upgrades the SDK, target frameworks, package families, Docker images, and workflow assumptions. |
+
+`bootstrap` from the reference pack is intentionally omitted: Bookify is an application, not a template to rename and strip.
+
+## How the pieces fit
+
+| Layer | Holds | Loads |
+|---|---|---|
+| `CLAUDE.md` | project facts, commands, non-negotiables, pointers | every session |
+| `.claude/rules/csharp.md` | short musts for C# work | when a `*.cs` / `*.csproj` file is touched |
+| `.claude/rules/messaging.md` | no MediatR; target CQRS style | when Application/Domain/controllers/outbox files are touched |
+| `.claude/skills/` | procedures and reference material | on demand (description match or `/name`) |
+| `.claude/agents/` | isolated review, build/test, and scanning workers | description always; runs on delegation |
+| `Directory.Build.props`, `.editorconfig` | analyzer/style enforcement | compiler |
+| `test/Bookify.ArchitectureTests` | layer and naming guarantees | build/test |
+
+## MediatR licensing
+
+MediatR's current licensing is not free. Do not add it to new code or new projects. Run `/migrate-off-mediatr` to move the existing CQRS pipeline to the reference style:
+
+- project-owned `ICommand` / `IQuery` markers;
+- project-owned `ICommandHandler` / `IQueryHandler` that return `Result`;
+- Scrutor scanning + `services.Decorate(...)` for validation, logging, and caching;
+- `IDomainEvent` + `IDomainEventHandler<T>` and an `IDomainEventsDispatcher` used by the outbox;
+- controllers resolve handler interfaces directly instead of `ISender`.
+
+`.claude/rules/messaging.md` loads on the relevant paths and flags new MediatR usage as a blocker.
+
+## Target framework
+
+The repo is migrating to the latest .NET. The workflow deliberately does not hardcode `net8.0`: every rule says to read the declared TFM and stay within it. When the migration lands, the C# catalog in `csharp-standards` already covers C# 13–15, so no skill rewrite is needed — only the project files change.
+
+Use `/upgrade-dotnet` for the migration itself. It covers the SDK pin, all eight project targets, package families (including the MediatR and FluentAssertions licensing traps), Docker images, the `docker-compose.dcproj` audit trap, migrations, tests, and the workflow files that must be updated afterward.
+
+Only `.claude/rules/csharp.md` and `.claude/rules/messaging.md` use `paths` (the rules loader supports it). Skills here are selected by description or `/name`; keep their descriptions trigger-rich.
+
+## Customizing
+
+Each skill is a plain `SKILL.md` plus optional `references/`. If the stack changes (for example MediatR is replaced, or the API moves to minimal endpoints), edit the templates once and future work follows. Keep project facts in `CLAUDE.md`, short musts in rules, and long procedures in skills.
