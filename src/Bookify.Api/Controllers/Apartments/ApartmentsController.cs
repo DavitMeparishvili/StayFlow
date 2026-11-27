@@ -1,7 +1,7 @@
 ﻿using Asp.Versioning;
+using Bookify.Application.Abstractions.Messaging;
 using Bookify.Application.Apartments.SearchApartments;
 using Bookify.Domain.Abstractions;
-using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,11 +13,12 @@ namespace Bookify.Api.Controllers.Apartments;
 [Route("api/v{version:apiVersion}/apartments")]
 public class ApartmentsController : ControllerBase
 {
-    private readonly ISender _sender;
+    private readonly IQueryHandler<SearchApartmentsQuery, IReadOnlyList<ApartmentResponse>> _searchApartmentsHandler;
 
-    public ApartmentsController(ISender sender)
+    public ApartmentsController(
+        IQueryHandler<SearchApartmentsQuery, IReadOnlyList<ApartmentResponse>> searchApartmentsHandler)
     {
-        _sender = sender;
+        _searchApartmentsHandler = searchApartmentsHandler;
     }
 
     [HttpGet]
@@ -28,7 +29,9 @@ public class ApartmentsController : ControllerBase
     {
         var query = new SearchApartmentsQuery(startDate, endDate);
 
-        Result<IReadOnlyList<ApartmentResponse>> result = await _sender.Send(query, cancellationToken);
+        Result<IReadOnlyList<ApartmentResponse>> result = await _searchApartmentsHandler.Handle(
+            query,
+            cancellationToken);
 
         return Ok(result.Value);
     }

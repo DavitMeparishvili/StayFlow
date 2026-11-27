@@ -2,7 +2,7 @@
 
 Files go in `src/Bookify.Application/{Feature}/{UseCase}/`. Replace `{Feature}` (plural, e.g. `Bookings`), `{Entity}` (e.g. `Booking`), and the use-case names throughout.
 
-Target messaging style: project-owned `ICommand`/`ICommandHandler` with no MediatR base types. If `Application/Abstractions/Messaging` still derives from MediatR, run `/migrate-off-mediatr` first or keep the existing interface shape; never add new MediatR types.
+Messaging style: project-owned `ICommand`/`ICommandHandler` with no MediatR base types. Handlers are discovered by Scrutor and wrapped by the validation/logging decorators.
 
 Post-union (`/migrate-to-union-results`): return the `Error` or value directly (`return BookingErrors.NotFound;`, `return booking.Id;`, `return Success.Value;`) and pattern-match a nested `Result` with `if (result is Error error)`. The `Result.Failure`/`Result.Success` examples below are class-era.
 
@@ -32,7 +32,7 @@ Use a positional record. Use a class with `init` properties only when the comman
 
 ## Validator
 
-Only when the command carries user-supplied shape that FluentValidation can check without the database. Internal; auto-registered by `AddValidatorsFromAssembly` and run by the validation decorator around command handlers (or by `ValidationBehavior` in the transitional MediatR state).
+Only when the command carries user-supplied shape that FluentValidation can check without the database. Internal; auto-registered by `AddValidatorsFromAssembly` and run by the validation decorator around command handlers.
 
 ```csharp
 using FluentValidation;
@@ -163,7 +163,7 @@ namespace Bookify.Domain.Bookings.Events;
 public sealed record BookingCancelledDomainEvent(Guid BookingId) : IDomainEvent;
 ```
 
-Raise it inside the aggregate; `ApplicationDbContext` writes it to the outbox. The outbox job later dispatches it through `IDomainEventsDispatcher` (or `IPublisher` in the transitional MediatR state). An optional handler in the use-case folder:
+Raise it inside the aggregate; `ApplicationDbContext` writes it to the outbox. The outbox job later dispatches it through `IDomainEventsDispatcher`. An optional handler in the use-case folder:
 
 ```csharp
 using Bookify.Domain.Abstractions;
@@ -184,7 +184,7 @@ internal sealed class BookingCancelledDomainEventHandler
 }
 ```
 
-Only if the MediatR migration is not scheduled yet, use `INotificationHandler<BookingCancelledDomainEvent>` and `using MediatR;` for this slice — prefer running `/migrate-off-mediatr` first.
+Handlers are `internal sealed` and implement `IDomainEventHandler<TEvent>`; Scrutor registers them by assembly scan.
 
 ## Error naming
 

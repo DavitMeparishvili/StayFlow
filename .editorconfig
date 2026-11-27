@@ -364,17 +364,26 @@ dotnet_diagnostic.S4136.severity = none
 # S6605: Collection-specific "Exists" method should be used instead of the "Any" extension
 dotnet_diagnostic.S6605.severity = none
 
+# Marker interfaces: the response type parameter ties a command/query to its handler
+# (ICommandHandler<TCommand, TResponse> constrains on ICommand<TResponse>). A marker interface
+# has no member in which to reference it, so S2326 cannot be satisfied without changing the design.
+[src/Bookify.Application/Abstractions/Messaging/ICommand.cs]
+dotnet_diagnostic.S2326.severity = none
+
+[src/Bookify.Application/Abstractions/Messaging/IQuery.cs]
+dotnet_diagnostic.S2326.severity = none
+
 # PricingService is a stateless domain service registered as a transient and injected via DI.
 # S2325 asks for a static method, but that would change the Domain API and force every caller
 # (Booking.Reserve, handler, tests) off dependency injection. Keep it instance-bound by design.
 [src/Bookify.Domain/Bookings/PricingService.cs]
 dotnet_diagnostic.S2325.severity = none
 
-# LoggingBehavior logs the request name with the exception and rethrows so the API's
-# ExceptionHandlingMiddleware can still produce the ProblemDetails response. S2139 warns
-# about log-and-rethrow, but the two logs carry different context (request name vs. response mapping).
-[src/Bookify.Application/Abstractions/Behaviors/LoggingBehavior.cs]
-dotnet_diagnostic.S2139.severity = none
+# S6960 counts constructor dependencies as responsibilities. UsersController groups the three
+# thin users endpoints (me/register/login) under one route; each action delegates to exactly one
+# handler, so splitting would fragment one resource across three controllers without simplifying anything.
+[src/Bookify.Api/Controllers/Users/UsersController.cs]
+dotnet_diagnostic.S6960.severity = none
 
 # CA1515 wants executable-assembly types internal. The API's controllers and request records are its
 # HTTP surface, and functional tests use WebApplicationFactory<Program>, so Program must stay accessible.

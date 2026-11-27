@@ -1,10 +1,10 @@
 ﻿using Asp.Versioning;
+using Bookify.Application.Abstractions.Messaging;
 using Bookify.Application.Users.GetLoggedInUser;
 using Bookify.Application.Users.LogInUser;
 using Bookify.Application.Users.RegisterUser;
 using Bookify.Domain.Abstractions;
 using Bookify.Infrastructure.Authorization;
-using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,11 +15,18 @@ namespace Bookify.Api.Controllers.Users;
 [Route("api/v{version:apiVersion}/users")]
 public class UsersController : ControllerBase
 {
-    private readonly ISender _sender;
+    private readonly IQueryHandler<GetLoggedInUserQuery, UserResponse> _getLoggedInUserHandler;
+    private readonly ICommandHandler<RegisterUserCommand, Guid> _registerUserHandler;
+    private readonly ICommandHandler<LogInUserCommand, AccessTokenResponse> _logInUserHandler;
 
-    public UsersController(ISender sender)
+    public UsersController(
+        IQueryHandler<GetLoggedInUserQuery, UserResponse> getLoggedInUserHandler,
+        ICommandHandler<RegisterUserCommand, Guid> registerUserHandler,
+        ICommandHandler<LogInUserCommand, AccessTokenResponse> logInUserHandler)
     {
-        _sender = sender;
+        _getLoggedInUserHandler = getLoggedInUserHandler;
+        _registerUserHandler = registerUserHandler;
+        _logInUserHandler = logInUserHandler;
     }
 
     [HttpGet("me")]
@@ -28,7 +35,7 @@ public class UsersController : ControllerBase
     {
         var query = new GetLoggedInUserQuery();
 
-        Result<UserResponse> result = await _sender.Send(query, cancellationToken);
+        Result<UserResponse> result = await _getLoggedInUserHandler.Handle(query, cancellationToken);
 
         return Ok(result.Value);
     }
@@ -39,13 +46,9 @@ public class UsersController : ControllerBase
         RegisterUserRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new RegisterUserCommand(
-            request.Email,
-            request.FirstName,
-            request.LastName,
-            request.Password);
+        RegisterUserCommand command = request.ToCommand();
 
-        Result<Guid> result = await _sender.Send(command, cancellationToken);
+        Result<Guid> result = await _registerUserHandler.Handle(command, cancellationToken);
 
         if (result.IsFailure)
         {
@@ -61,9 +64,9 @@ public class UsersController : ControllerBase
         LogInUserRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new LogInUserCommand(request.Email, request.Password);
+        LogInUserCommand command = request.ToCommand();
 
-        Result<AccessTokenResponse> result = await _sender.Send(command, cancellationToken);
+        Result<AccessTokenResponse> result = await _logInUserHandler.Handle(command, cancellationToken);
 
         if (result.IsFailure)
         {

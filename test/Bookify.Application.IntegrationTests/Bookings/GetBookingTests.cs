@@ -1,4 +1,5 @@
-﻿using Bookify.Application.Bookings.GetBooking;
+﻿using Bookify.Application.Abstractions.Messaging;
+using Bookify.Application.Bookings.GetBooking;
 using Bookify.Application.IntegrationTests.Infrastructure;
 using Bookify.Domain.Abstractions;
 using Bookify.Domain.Bookings;
@@ -22,7 +23,10 @@ public class GetBookingTests : BaseIntegrationTest
         var query = new GetBookingQuery(BookingId);
 
         // Act
-        Result<BookingResponse> result = await Sender.Send(query);
+        IQueryHandler<GetBookingQuery, BookingResponse> handler =
+            GetHandler<IQueryHandler<GetBookingQuery, BookingResponse>>();
+
+        Result<BookingResponse> result = await handler.Handle(query, default);
 
         // Assert
         result.Error.Should().Be(BookingErrors.NotFound);

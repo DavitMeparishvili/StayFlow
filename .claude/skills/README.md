@@ -7,7 +7,7 @@ Adapted from two reference setups:
 
 Everything here is rewritten for Bookify's actual stack: CQRS, repositories + `IUnitOfWork` for writes, Dapper for reads, MVC controllers with API versioning, FluentValidation, an outbox processed by Quartz, Redis caching, Keycloak auth, and xUnit + FluentAssertions + NSubstitute + Testcontainers.
 
-MediatR is no longer free. The target style is the `clean-architecture` reference's: project-owned `ICommand`/`IQuery` + handlers, Scrutor scanning, validation/logging/caching decorators, and a project-owned `IDomainEventsDispatcher`. Bookify's shared abstractions still derive from MediatR until `/migrate-off-mediatr` is run; new code must not add MediatR types.
+MediatR is no longer free and has been removed from Bookify (`/migrate-off-mediatr`). The messaging style is the `clean-architecture` reference's: project-owned `ICommand`/`IQuery` + handlers, Scrutor scanning, validation/logging/caching decorators, and a project-owned `IDomainEventsDispatcher`. Do not add MediatR types or packages.
 
 ## Skills
 
@@ -20,6 +20,7 @@ MediatR is no longer free. The target style is the `clean-architecture` referenc
 | **add-background-job** | `/add-background-job delete expired bookings hourly` | Adds a Quartz job with DI registration and a schedule. |
 | **ca-review** | `/ca-review` | Reviews a diff, named files, or a feature against Bookify conventions. |
 | **csharp-standards** | `/csharp-standards` | C# 12–15 catalog and Bookify idioms; load it when writing C#. |
+| **migrate-to-request-mapping** | `/migrate-to-request-mapping` | Replaces inline request→command construction in controllers with explicit `{Request}Extensions.ToCommand()` mappings. |
 | **migrate-off-mediatr** | `/migrate-off-mediatr` | Replaces MediatR with project-owned handlers, Scrutor decorators, and a domain-event dispatcher. |
 | **upgrade-dotnet** | `/upgrade-dotnet` | Upgrades the SDK, target frameworks, package families, Docker images, and workflow assumptions. |
 | **migrate-to-union-results** | `/migrate-to-union-results` | Replaces `Result`/`Result<T>` with C# 15 union types after the .NET 11 upgrade. |
@@ -32,7 +33,7 @@ MediatR is no longer free. The target style is the `clean-architecture` referenc
 |---|---|---|
 | `CLAUDE.md` | project facts, commands, non-negotiables, pointers | every session |
 | `.claude/rules/csharp.md` | short musts for C# work | when a `*.cs` / `*.csproj` file is touched |
-| `.claude/rules/messaging.md` | no MediatR; target CQRS style | when Application/Domain/controllers/outbox files are touched |
+| `.claude/rules/messaging.md` | no MediatR; current CQRS style | when Application/Domain/controllers/outbox files are touched |
 | `.claude/skills/` | procedures and reference material | on demand (description match or `/name`) |
 | `.claude/agents/` | isolated review, build/test, and scanning workers | description always; runs on delegation |
 | `Directory.Build.props`, `.editorconfig` | analyzer/style enforcement | compiler |
@@ -40,7 +41,7 @@ MediatR is no longer free. The target style is the `clean-architecture` referenc
 
 ## MediatR licensing
 
-MediatR's current licensing is not free. Do not add it to new code or new projects. Run `/migrate-off-mediatr` to move the existing CQRS pipeline to the reference style:
+MediatR's current licensing is not free. Do not add it to new code or new projects. `/migrate-off-mediatr` has already moved Bookify's CQRS pipeline to the reference style:
 
 - project-owned `ICommand` / `IQuery` markers;
 - project-owned `ICommandHandler` / `IQueryHandler` that return `Result`;
@@ -61,12 +62,12 @@ public union Result<T>(T, Error);
 
 Pattern matching replaces `IsSuccess`/`Value`/`Error`; a `null` arm is required because a default union holds null. Two constraints from the verified .NET 11 behavior matter:
 
-- Run `/migrate-off-mediatr` first: the MediatR behaviors constrain `where TResponse : Result`, which a struct union cannot satisfy.
+- Messaging is already MediatR-free (`/migrate-off-mediatr` done); the decorators no longer constrain `TResponse : Result`, so a struct union can flow through them.
 - Do not cache the union. System.Text.Json can serialize it but cannot deserialize a multi-object-case union without a custom classifier, so the caching decorator uses a `CachedSuccess<T>` envelope.
 
 `Result<Error>` is a compile error (CS0457) and `Result<object>` overlaps the error case — avoid success types that are `Error` or a base of it.
 
-Recommended order: `/upgrade-dotnet` → `/migrate-off-mediatr` → `/migrate-to-union-results`.
+Recommended order from the pre-migration state: `/upgrade-dotnet` → `/migrate-off-mediatr` → `/migrate-to-union-results`. The first two are complete; the union migration is next.
 
 ## Target framework
 

@@ -2,11 +2,11 @@
 
 One controller per feature in `src/Bookify.Api/Controllers/{Feature}/{Feature}Controller.cs`; request body records in the same folder. Controllers are thin: bind, call the handler, translate.
 
-**Target style:** resolve the specific `ICommandHandler<...>` / `IQueryHandler<...>` interfaces in the constructor. This mirrors the `clean-architecture` reference, which resolves the handler per endpoint. Until `/migrate-off-mediatr` lands, keep the existing `ISender` shape; never add new MediatR types.
+**Style:** resolve the specific `ICommandHandler<...>` / `IQueryHandler<...>` interfaces in the constructor. This mirrors the `clean-architecture` reference, which resolves the handler per endpoint. There is no `ISender`; MediatR has been removed.
 
 Post-union (`/migrate-to-union-results`): replace every `result.IsSuccess` / `result.IsFailure` / `result.Error` with a `switch` over the case type, `Error`, and `null`; the union has no `Error` property and its `Value` is `object?`.
 
-## Feature controller (target)
+## Feature controller
 
 ```csharp
 using Asp.Versioning;
@@ -55,11 +55,7 @@ public class BookingsController : ControllerBase
         ReserveBookingRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new ReserveBookingCommand(
-            request.ApartmentId,
-            request.UserId,
-            request.StartDate,
-            request.EndDate);
+        ReserveBookingCommand command = request.ToCommand();
 
         Result<Guid> result = await _reserveBookingHandler.Handle(command, cancellationToken);
 
@@ -85,17 +81,6 @@ public class BookingsController : ControllerBase
 
 The handler interface is public even though the implementation is internal, so constructor injection compiles. Inject the interface, never the concrete handler class.
 
-## Transitional controller (MediatR still present)
-
-Only while `/migrate-off-mediatr` is pending. Keep the existing shape and do not add MediatR types to new files beyond the `ISender` already used by the controller:
-
-```csharp
-private readonly ISender _sender;
-
-// ...
-Result<BookingResponse> result = await _sender.Send(new GetBookingQuery(id), cancellationToken);
-```
-
 ## Request records
 
 ```csharp
@@ -108,6 +93,28 @@ public sealed record ReserveBookingRequest(
     DateOnly EndDate);
 ```
 
+## Request mapping
+
+Each request record gets a sibling `{Request}Extensions.cs` in the same folder and namespace with one pure `ToCommand()` extension. The request is the receiver — never add a factory to the command and never put the mapping in Application. Use named arguments so a field reorder fails to compile, and declare the command type explicitly at the call site (`var` fails `IDE0008` for an extension-call return).
+
+```csharp
+using Bookify.Application.Bookings.ReserveBooking;
+
+namespace Bookify.Api.Controllers.Bookings;
+
+internal static class ReserveBookingRequestExtensions
+{
+    public static ReserveBookingCommand ToCommand(this ReserveBookingRequest request)
+    {
+        return new ReserveBookingCommand(
+            ApartmentId: request.ApartmentId,
+            UserId: request.UserId,
+            StartDate: request.StartDate,
+            EndDate: request.EndDate);
+    }
+}
+```
+
 ## Rules
 
 - Routes are lowercase and plural under `api/v{version:apiVersion}/`; no leading slash.
@@ -115,6 +122,7 @@ public sealed record ReserveBookingRequest(
 - `[Authorize]` at class level for feature controllers (Bookings/Apartments/Reviews). `UsersController` uses per-action `[HasPermission]` / `[AllowAnonymous]`; follow that pattern for auth endpoints.
 - Translate results explicitly to the endpoint's semantics; there is no global `Error`-to-status mapper. `NotFound()` for a missing read, `BadRequest(result.Error)` for a rejected command, `Unauthorized(result.Error)` for a failed login. `Bookings` uses `CreatedAtAction` when the command returns an id; `Users` returns `Ok(result.Value)` — match the nearest controller.
 - Name the action after the use case (`CancelBooking`), not `Post` or `Update`.
+- Map request records with `request.ToCommand()`; never construct a command inline from a request and never add a mapping library. `/migrate-to-request-mapping` migrates existing slices.
 - No repositories, `DbContext`, business rules, or domain-event publishing in the controller.
 - New permission/role constants go in `Controllers/Permissions.cs` / `Controllers/Roles.cs`.
 - New API version constants go in `Controllers/ApiVersions.cs`; do not hardcode `"1"` in a route.

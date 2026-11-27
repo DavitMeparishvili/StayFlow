@@ -1,4 +1,5 @@
-﻿using Bookify.Application.Bookings.ConfirmBooking;
+﻿using Bookify.Application.Abstractions.Messaging;
+using Bookify.Application.Bookings.ConfirmBooking;
 using Bookify.Application.IntegrationTests.Infrastructure;
 using Bookify.Domain.Abstractions;
 using Bookify.Domain.Bookings;
@@ -22,7 +23,9 @@ public class ConfirmBookingTests : BaseIntegrationTest
         var command = new ConfirmBookingCommand(BookingId);
 
         // Act
-        Result result = await Sender.Send(command);
+        ICommandHandler<ConfirmBookingCommand> handler = GetHandler<ICommandHandler<ConfirmBookingCommand>>();
+
+        Result result = await handler.Handle(command, default);
 
         // Assert
         result.Error.Should().Be(BookingErrors.NotFound);

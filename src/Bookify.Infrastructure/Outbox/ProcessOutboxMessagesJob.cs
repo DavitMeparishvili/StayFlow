@@ -2,8 +2,8 @@
 using Bookify.Application.Abstractions.Clock;
 using Bookify.Application.Abstractions.Data;
 using Bookify.Domain.Abstractions;
+using Bookify.Infrastructure.DomainEvents;
 using Dapper;
-using MediatR;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
@@ -20,20 +20,20 @@ internal sealed class ProcessOutboxMessagesJob : IJob
     };
 
     private readonly ISqlConnectionFactory _sqlConnectionFactory;
-    private readonly IPublisher _publisher;
+    private readonly IDomainEventsDispatcher _domainEventsDispatcher;
     private readonly IDateTimeProvider _dateTimeProvider;
     private readonly OutboxOptions _outboxOptions;
     private readonly ILogger<ProcessOutboxMessagesJob> _logger;
 
     public ProcessOutboxMessagesJob(
         ISqlConnectionFactory sqlConnectionFactory,
-        IPublisher publisher,
+        IDomainEventsDispatcher domainEventsDispatcher,
         IDateTimeProvider dateTimeProvider,
         IOptions<OutboxOptions> outboxOptions,
         ILogger<ProcessOutboxMessagesJob> logger)
     {
         _sqlConnectionFactory = sqlConnectionFactory;
-        _publisher = publisher;
+        _domainEventsDispatcher = domainEventsDispatcher;
         _dateTimeProvider = dateTimeProvider;
         _logger = logger;
         _outboxOptions = outboxOptions.Value;
@@ -58,7 +58,7 @@ internal sealed class ProcessOutboxMessagesJob : IJob
                     outboxMessage.Content,
                     JsonSerializerSettings)!;
 
-                await _publisher.Publish(domainEvent, cancellationToken);
+                await _domainEventsDispatcher.DispatchAsync([domainEvent], cancellationToken);
             }
             catch (Exception caughtException)
             {

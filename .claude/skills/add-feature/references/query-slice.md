@@ -31,7 +31,7 @@ public sealed record GetBookingQuery(Guid BookingId) : ICachedQuery<BookingRespo
 }
 ```
 
-Use `ICachedQuery` only for a hot read whose key can be enumerated for invalidation. `QueryCachingBehavior` caches successful results and does not invalidate anything.
+Use `ICachedQuery` only for a hot read whose key can be enumerated for invalidation. `QueryCachingDecorator` caches successful results and does not invalidate anything.
 
 ## Response DTOs
 

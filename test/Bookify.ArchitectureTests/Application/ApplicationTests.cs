@@ -8,19 +8,24 @@ namespace Bookify.ArchitectureTests.Application;
 
 public class ApplicationTests : BaseTest
 {
+    private const string DecoratorsNamespace = "Bookify.Application.Abstractions.Behaviors";
+
     [Fact]
     public void CommandHandler_ShouldHave_NameEndingWith_CommandHandler()
     {
-        TestResult result = Types.InAssembly(ApplicationAssembly)
+        IEnumerable<Type> handlerTypes = Types.InAssembly(ApplicationAssembly)
             .That()
             .ImplementInterface(typeof(ICommandHandler<>))
             .Or()
             .ImplementInterface(typeof(ICommandHandler<,>))
-            .Should()
-            .HaveNameEndingWith("CommandHandler")
-            .GetResult();
+            .GetTypes();
 
-        result.IsSuccessful.Should().BeTrue();
+        var failingTypes = handlerTypes
+            .Where(type => type.Namespace != DecoratorsNamespace)
+            .Where(type => !type.Name.EndsWith("CommandHandler", StringComparison.Ordinal))
+            .ToList();
+
+        failingTypes.Should().BeEmpty();
     }
 
     [Fact]
@@ -41,14 +46,17 @@ public class ApplicationTests : BaseTest
     [Fact]
     public void QueryHandler_ShouldHave_NameEndingWith_QueryHandler()
     {
-        TestResult result = Types.InAssembly(ApplicationAssembly)
+        IEnumerable<Type> handlerTypes = Types.InAssembly(ApplicationAssembly)
             .That()
             .ImplementInterface(typeof(IQueryHandler<,>))
-            .Should()
-            .HaveNameEndingWith("QueryHandler")
-            .GetResult();
+            .GetTypes();
 
-        result.IsSuccessful.Should().BeTrue();
+        var failingTypes = handlerTypes
+            .Where(type => type.Namespace != DecoratorsNamespace)
+            .Where(type => !type.Name.EndsWith("QueryHandler", StringComparison.Ordinal))
+            .ToList();
+
+        failingTypes.Should().BeEmpty();
     }
 
     [Fact]

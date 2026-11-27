@@ -15,7 +15,7 @@ Bookify expects layered coverage. Read the target code first, then mirror the cl
 3. **Handler unit tests** — one test per failure branch plus a happy path. Mock repositories and `IUnitOfWork` with NSubstitute; use the `ApartmentData` / `UserData` factories.
 4. **Validator tests** — one failing case per rule plus a fully valid command. Use `FluentValidation.TestHelper`.
 5. **Domain tests** — invariants and raised events. Inherit `BaseTest` for `AssertDomainEventWasPublished<T>`.
-6. **Integration tests** — resolve the handler interface (`GetHandler<T>()`) against Testcontainers PostgreSQL/Redis/Keycloak; in the transitional MediatR state use `Sender.Send`; assert persisted state by re-reading it.
+6. **Integration tests** — resolve the handler interface (`GetHandler<T>()`) against Testcontainers PostgreSQL/Redis/Keycloak; assert persisted state by re-reading it.
 7. **Functional tests** — exercise the HTTP surface (401 without a token, happy path, error translation) with `BaseFunctionalTest`.
 8. **Run** `dotnet test Bookify.sln` with Docker running; fix failures before finishing.
 
@@ -25,7 +25,7 @@ Bookify expects layered coverage. Read the target code first, then mirror the cl
 |---|---|---|
 | `Bookify.Domain.UnitTests` | `BaseTest`, `AssertDomainEventWasPublished<T>` | Aggregate rules, value objects, events |
 | `Bookify.Application.UnitTests` | NSubstitute mocks; `InternalsVisibleTo` exposes `internal` handlers/validators | Handler branches, validators |
-| `Bookify.Application.IntegrationTests` | `BaseIntegrationTest` (`GetHandler<T>()`, `DbContext`; `Sender` while the MediatR migration is pending) | Real persistence + handler decorators |
+| `Bookify.Application.IntegrationTests` | `BaseIntegrationTest` (`GetHandler<T>()`, `DbContext`) | Real persistence + handler decorators |
 | `Bookify.Api.FunctionalTests` | `BaseFunctionalTest` (`HttpClient`, `GetAccessToken`) | HTTP status codes, auth, serialization |
 | `Bookify.ArchitectureTests` | `BaseTest` (assemblies) | Layer/naming/visibility guarantees |
 
@@ -44,7 +44,7 @@ If `/migrate-to-union-results` has landed, assert through pattern matching (`Ass
 - Assert exact domain errors (`result.Error.Should().Be(BookingErrors.NotFound)`), not just `IsFailure`.
 - Verify side effects (`Received(1).Add(...)`, `Received(1).SaveChangesAsync(...)`) where the handler's job is persistence.
 - Do not mock the DbContext or the messaging infrastructure; mock only interfaces (`I*Repository`, `IUnitOfWork`, `IDateTimeProvider`, `IUserContext`, external services).
-- Do not add MediatR types to tests. The target style resolves project-owned handlers directly; `/migrate-off-mediatr` covers the base-class change.
+- Do not add MediatR types to tests. Resolve project-owned handlers directly.
 
 ## Templates
 

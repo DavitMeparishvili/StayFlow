@@ -18,10 +18,10 @@ Review the given scope against Bookify's conventions. Report findings with `file
 
 ### Layer boundaries (blockers)
 
-- Domain has no EF Core, Application, Infrastructure, or Api dependencies. `IDomainEvent` is a plain marker after the MediatR migration; while the migration is pending, `MediatR.Contracts` (through `INotification`) is the only allowed transitional reference.
+- Domain has no EF Core, Application, Infrastructure, or Api dependencies. `IDomainEvent` is a plain marker; no messaging library is referenced.
 - Application references Domain only; data access is through repository interfaces or `ISqlConnectionFactory`; no `using Bookify.Infrastructure.*`.
 - Persistence (keys, conversions, relationships, row versions) lives in `Infrastructure/Configurations`, not on entities.
-- Api controllers contain no business logic — only binding, handler dispatch (`ICommandHandler`/`IQueryHandler` directly, or `ISender` transitional), and result translation.
+- Api controllers contain no business logic — only binding, handler dispatch (`ICommandHandler`/`IQueryHandler` directly), and result translation.
 - `test/Bookify.ArchitectureTests` still passes; no test was weakened to hide a violation.
 
 ### Slice structure
@@ -32,6 +32,7 @@ Review the given scope against Bookify's conventions. Report findings with `file
 - **MediatR is not free.** Flag any new `MediatR`, `IRequest`, `IRequestHandler`, `INotification`, `INotificationHandler`, `ISender`, `IPublisher`, `IPipelineBehavior`, or `AddMediatR` usage as a blocker. Target: project-owned messaging interfaces, Scrutor scanning, validation/logging/caching decorators, direct handler resolution.
 - In the target state there is no manual handler/validator registration; only new repositories are added to `Infrastructure/DependencyInjection.AddPersistence`. In the transitional state, registration stays in `Application/DependencyInjection`.
 - Queries project directly into a per-slice DTO; no domain entities cross the Application boundary.
+- Request DTOs map to commands with an `internal static class {Request}Extensions` beside the record in `Bookify.Api` (`request.ToCommand()`); flag inline `new {Command}(request...)` and any mapping library.
 
 ### Error handling
 
@@ -50,7 +51,7 @@ Review the given scope against Bookify's conventions. Report findings with `file
 ### State changes, events, and caching
 
 - Aggregates raise domain events via `RaiseDomainEvent`; handlers do not publish directly.
-- The outbox dispatches through `IDomainEventsDispatcher` in the target state (MediatR `IPublisher` only while `/migrate-off-mediatr` is pending).
+- The outbox dispatches through `IDomainEventsDispatcher`.
 - Cached queries implement `ICachedQuery<T>` with a stable key; every mutating command must invalidate the affected key(s) through `ICacheService.RemoveAsync`. Known gap: `ConfirmBooking`/`CancelBooking` mutate `GetBooking`'s cached data without invalidating it — flag it as a defect when touching those slices.
 - `IUnitOfWork.SaveChangesAsync` is called for writes; Dapper is not used for writes.
 

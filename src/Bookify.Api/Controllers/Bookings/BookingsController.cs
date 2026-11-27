@@ -1,8 +1,8 @@
 ﻿using Asp.Versioning;
+using Bookify.Application.Abstractions.Messaging;
 using Bookify.Application.Bookings.GetBooking;
 using Bookify.Application.Bookings.ReserveBooking;
 using Bookify.Domain.Abstractions;
-using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -14,11 +14,15 @@ namespace Bookify.Api.Controllers.Bookings;
 [Route("api/v{version:apiVersion}/bookings")]
 public class BookingsController : ControllerBase
 {
-    private readonly ISender _sender;
+    private readonly ICommandHandler<ReserveBookingCommand, Guid> _reserveBookingHandler;
+    private readonly IQueryHandler<GetBookingQuery, BookingResponse> _getBookingHandler;
 
-    public BookingsController(ISender sender)
+    public BookingsController(
+        ICommandHandler<ReserveBookingCommand, Guid> reserveBookingHandler,
+        IQueryHandler<GetBookingQuery, BookingResponse> getBookingHandler)
     {
-        _sender = sender;
+        _reserveBookingHandler = reserveBookingHandler;
+        _getBookingHandler = getBookingHandler;
     }
 
     [HttpGet("{id}")]
@@ -26,7 +30,7 @@ public class BookingsController : ControllerBase
     {
         var query = new GetBookingQuery(id);
 
-        Result<BookingResponse> result = await _sender.Send(query, cancellationToken);
+        Result<BookingResponse> result = await _getBookingHandler.Handle(query, cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : NotFound();
     }
@@ -36,13 +40,9 @@ public class BookingsController : ControllerBase
         ReserveBookingRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new ReserveBookingCommand(
-            request.ApartmentId,
-            request.UserId,
-            request.StartDate,
-            request.EndDate);
+        ReserveBookingCommand command = request.ToCommand();
 
-        Result<Guid> result = await _sender.Send(command, cancellationToken);
+        Result<Guid> result = await _reserveBookingHandler.Handle(command, cancellationToken);
 
         if (result.IsFailure)
         {

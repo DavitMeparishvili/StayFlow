@@ -9,6 +9,8 @@ A consolidated summary of the walkthrough of two codebases, prepared for senior 
 
 **Path convention:** paths without a prefix are relative to this repository (`Bookify/`). Paths prefixed `CleanArch/` are relative to the template repo.
 
+> **Status note (2026-11-27):** Bookify has since run `/migrate-off-mediatr` and now targets `net11.0`. Statements below that describe Bookify as using `ISender`/`IPublisher`, pipeline behaviors, or `MediatR.Contracts` describe the pre-migration state and are kept for the comparison; Bookify's messaging now matches the CleanArch side of those comparisons.
+
 ---
 
 ## 1. Three ideas, disentangled

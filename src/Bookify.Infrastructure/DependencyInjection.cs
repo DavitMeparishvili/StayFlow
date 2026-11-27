@@ -14,6 +14,7 @@ using Bookify.Infrastructure.Authorization;
 using Bookify.Infrastructure.Caching;
 using Bookify.Infrastructure.Clock;
 using Bookify.Infrastructure.Data;
+using Bookify.Infrastructure.DomainEvents;
 using Bookify.Infrastructure.Email;
 using Bookify.Infrastructure.Outbox;
 using Bookify.Infrastructure.Repositories;
@@ -41,6 +42,8 @@ public static class DependencyInjection
         services.AddTransient<IDateTimeProvider, DateTimeProvider>();
 
         services.AddTransient<IEmailService, EmailService>();
+
+        services.AddTransient<IDomainEventsDispatcher, DomainEventsDispatcher>();
 
         AddPersistence(services, configuration);
 

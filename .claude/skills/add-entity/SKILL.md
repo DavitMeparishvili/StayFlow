@@ -158,9 +158,9 @@ namespace Bookify.Domain.Reviews.Events;
 public sealed record ReviewCreatedDomainEvent(Guid ReviewId) : IDomainEvent;
 ```
 
-Sealed record, suffix `DomainEvent`, one per file, carrying ids rather than entities. Events are written to the outbox; the Quartz job dispatches them through `IDomainEventsDispatcher` after the MediatR migration (`IPublisher` only in the transitional state). Do not dispatch them yourself.
+Sealed record, suffix `DomainEvent`, one per file, carrying ids rather than entities. Events are written to the outbox; the Quartz job dispatches them through `IDomainEventsDispatcher`. Do not dispatch them yourself.
 
-Application handlers implement `IDomainEventHandler<TEvent>` after the migration; use `INotificationHandler<TEvent>` only while `/migrate-off-mediatr` is pending.
+Application handlers implement `IDomainEventHandler<TEvent>`; Scrutor registers them by assembly scan.
 
 ## Repository interface
 

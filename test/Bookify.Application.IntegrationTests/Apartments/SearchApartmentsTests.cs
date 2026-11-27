@@ -1,4 +1,5 @@
-﻿using Bookify.Application.Apartments.SearchApartments;
+﻿using Bookify.Application.Abstractions.Messaging;
+using Bookify.Application.Apartments.SearchApartments;
 using Bookify.Application.IntegrationTests.Infrastructure;
 using Bookify.Domain.Abstractions;
 using FluentAssertions;
@@ -19,7 +20,10 @@ public class SearchApartmentsTests : BaseIntegrationTest
         var query = new SearchApartmentsQuery(new DateOnly(2024, 1, 10), new DateOnly(2024, 1, 1));
 
         // Act
-        Result<IReadOnlyList<ApartmentResponse>> result = await Sender.Send(query);
+        IQueryHandler<SearchApartmentsQuery, IReadOnlyList<ApartmentResponse>> handler =
+            GetHandler<IQueryHandler<SearchApartmentsQuery, IReadOnlyList<ApartmentResponse>>>();
+
+        Result<IReadOnlyList<ApartmentResponse>> result = await handler.Handle(query, default);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -33,7 +37,10 @@ public class SearchApartmentsTests : BaseIntegrationTest
         var query = new SearchApartmentsQuery(new DateOnly(2024, 1, 1), new DateOnly(2024, 1, 10));
 
         // Act
-        Result<IReadOnlyList<ApartmentResponse>> result = await Sender.Send(query);
+        IQueryHandler<SearchApartmentsQuery, IReadOnlyList<ApartmentResponse>> handler =
+            GetHandler<IQueryHandler<SearchApartmentsQuery, IReadOnlyList<ApartmentResponse>>>();
+
+        Result<IReadOnlyList<ApartmentResponse>> result = await handler.Handle(query, default);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
