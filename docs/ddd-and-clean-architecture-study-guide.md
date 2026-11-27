@@ -1,8 +1,7 @@
 # DDD & Clean Architecture — Study Guide
 
-A consolidated summary of the walkthrough of two codebases, prepared for senior .NET interview preparation.
-
 **Sources**
+
 - **Bookify** — this repository. A rich-DDD booking application (.NET 8).
 - **clean-architecture** — `C:\Users\mefar\Downloads\clean-architecture`. A pragmatic Clean Architecture template (.NET 10).
 - **Article** — [Domain-Driven Design in .NET: Getting Started](https://milanjovanovic.tech/blog/domain-driven-design-dotnet-getting-started).
@@ -15,11 +14,11 @@ A consolidated summary of the walkthrough of two codebases, prepared for senior 
 
 ## 1. Three ideas, disentangled
 
-| Idea | Question it answers | What it is not |
-|---|---|---|
-| **Clean Architecture** | Where does code live, and which way do dependencies point? | Not a folder convention. Not DDD. |
-| **DDD (Domain-Driven Design)** | How do we model the business so code speaks the business language? | Not a project structure. Not a framework. |
-| **CQRS** | Should reads and writes use the same model/path? | Not automatically two databases or event sourcing. |
+| Idea                           | Question it answers                                                | What it is not                                     |
+| ------------------------------ | ------------------------------------------------------------------ | -------------------------------------------------- |
+| **Clean Architecture**         | Where does code live, and which way do dependencies point?         | Not a folder convention. Not DDD.                  |
+| **DDD (Domain-Driven Design)** | How do we model the business so code speaks the business language? | Not a project structure. Not a framework.          |
+| **CQRS**                       | Should reads and writes use the same model/path?                   | Not automatically two databases or event sourcing. |
 
 **Interview one-liner:** Clean Architecture manages dependencies. DDD manages complexity in the domain. CQRS manages the read/write split. They are orthogonal and can be combined in any subset.
 
@@ -77,23 +76,23 @@ Also called **ports and adapters** or **hexagonal architecture**; "onion archite
 
 ### Side-by-side
 
-| Dimension | Bookify | clean-architecture |
-|---|---|---|
-| Purpose | Full course application | Reusable reference template |
-| Domain complexity | Rich: bookings, pricing, availability | Simple CRUD: todos, users |
-| .NET | 8 | 10 |
-| Domain model style | **Rich** — private setters, factories, value objects | **Anemic** — public setters, logic in handlers |
-| Messaging | **MediatR** + pipeline behaviors | Own marker interfaces + **Scrutor decorators**, handlers injected directly |
-| API style | MVC controllers, versioned | **Minimal APIs**, one `IEndpoint` per feature |
-| Read side | **Dapper + raw SQL** (bypasses EF) | EF Core LINQ projections |
-| Write side | EF Core + **repositories + `IUnitOfWork`** | EF Core via **`IApplicationDbContext`** |
-| Domain events | Entity → **outbox table** → Quartz job → MediatR | Entity → after `SaveChanges` → **in-process dispatcher** |
-| Validation | FluentValidation **pipeline behavior** → exception → middleware | FluentValidation **decorator** → `Result` → ProblemDetails |
-| Concurrency control | **`rowversion`** on `Apartment` | Not emphasized |
-| Cache | Redis via **pipeline behavior** (`ICachedQuery`) | **HybridCache** directly in handlers |
-| Auth | **Keycloak** (external IdP), permission claims | Own JWT access + refresh tokens, permission policies |
-| Extras | Outbox, API versioning | Idempotency filter, rate limiting, security headers, OpenTelemetry |
-| Tests | Domain, application unit, integration (Postgres + Redis + Keycloak), functional, architecture | Application unit, integration (Postgres), architecture |
+| Dimension           | Bookify                                                                                       | clean-architecture                                                         |
+| ------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Purpose             | Full course application                                                                       | Reusable reference template                                                |
+| Domain complexity   | Rich: bookings, pricing, availability                                                         | Simple CRUD: todos, users                                                  |
+| .NET                | 8                                                                                             | 10                                                                         |
+| Domain model style  | **Rich** — private setters, factories, value objects                                          | **Anemic** — public setters, logic in handlers                             |
+| Messaging           | **MediatR** + pipeline behaviors                                                              | Own marker interfaces + **Scrutor decorators**, handlers injected directly |
+| API style           | MVC controllers, versioned                                                                    | **Minimal APIs**, one `IEndpoint` per feature                              |
+| Read side           | **Dapper + raw SQL** (bypasses EF)                                                            | EF Core LINQ projections                                                   |
+| Write side          | EF Core + **repositories + `IUnitOfWork`**                                                    | EF Core via **`IApplicationDbContext`**                                    |
+| Domain events       | Entity → **outbox table** → Quartz job → MediatR                                              | Entity → after `SaveChanges` → **in-process dispatcher**                   |
+| Validation          | FluentValidation **pipeline behavior** → exception → middleware                               | FluentValidation **decorator** → `Result` → ProblemDetails                 |
+| Concurrency control | **`rowversion`** on `Apartment`                                                               | Not emphasized                                                             |
+| Cache               | Redis via **pipeline behavior** (`ICachedQuery`)                                              | **HybridCache** directly in handlers                                       |
+| Auth                | **Keycloak** (external IdP), permission claims                                                | Own JWT access + refresh tokens, permission policies                       |
+| Extras              | Outbox, API versioning                                                                        | Idempotency filter, rate limiting, security headers, OpenTelemetry         |
+| Tests               | Domain, application unit, integration (Postgres + Redis + Keycloak), functional, architecture | Application unit, integration (Postgres), architecture                     |
 
 ---
 
@@ -392,19 +391,19 @@ Clean Architecture is a convention until a test fails the build when someone ref
 
 ## 7. Interview drill — answer kernels
 
-| Question | Answer kernel (with code to cite) |
-|---|---|
-| What is Clean Architecture? | Dependency rule + boundaries + ports/adapters; inner layers know nothing of outer; composition root wires. Cite `IBookingRepository` vs `BookingRepository`. |
-| Clean Architecture vs DDD? | Orthogonal. CA = dependency management; DDD = modeling. Bookify has both; the template has CA with a simple domain. |
-| Entity vs value object? | Identity/lifecycle vs attributes/immutability. `Booking` vs `Money`/`DateRange`; VOs persisted with `OwnsOne`/`HasConversion`. |
-| What is an aggregate, and how big? | Consistency + transaction boundary; one root; invariants; reference others by ID; keep small. `Booking` transitions; `Review` reads `Booking` status. |
+| Question                                   | Answer kernel (with code to cite)                                                                                                                                  |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| What is Clean Architecture?                | Dependency rule + boundaries + ports/adapters; inner layers know nothing of outer; composition root wires. Cite `IBookingRepository` vs `BookingRepository`.       |
+| Clean Architecture vs DDD?                 | Orthogonal. CA = dependency management; DDD = modeling. Bookify has both; the template has CA with a simple domain.                                                |
+| Entity vs value object?                    | Identity/lifecycle vs attributes/immutability. `Booking` vs `Money`/`DateRange`; VOs persisted with `OwnsOne`/`HasConversion`.                                     |
+| What is an aggregate, and how big?         | Consistency + transaction boundary; one root; invariants; reference others by ID; keep small. `Booking` transitions; `Review` reads `Booking` status.              |
 | How do you publish domain events reliably? | Dual-write problem → outbox in the same transaction → background publisher → at-least-once → idempotent handlers. Bookify vs the template's in-process dispatcher. |
-| Repository or DbContext? | Repository buys persistence ignorance/testability; DbContext is already a UoW; trade-off, not dogma. |
-| Did you do CQRS? | CQRS-lite: separate command/query models, same DB; Dapper reads vs EF writes in Bookify; EF projections in the template. Not event sourcing. |
-| Where does validation live? | Shape at the edge (FluentValidation); invariants in the domain; authorization in application. |
-| How do you prevent double booking? | Pre-check is advisory; optimistic concurrency (`rowversion`) or a DB exclusion constraint is the guarantee; map conflict to a domain error. |
-| How do you test each layer? | Domain unit; handler unit with substituted ports; integration with Testcontainers; architecture tests enforce the dependency rule. |
-| When would you *not* use DDD/CA? | Simple CRUD, no invariants, small team — the template's todo domain is the example; the article says skip tactical DDD there. |
+| Repository or DbContext?                   | Repository buys persistence ignorance/testability; DbContext is already a UoW; trade-off, not dogma.                                                               |
+| Did you do CQRS?                           | CQRS-lite: separate command/query models, same DB; Dapper reads vs EF writes in Bookify; EF projections in the template. Not event sourcing.                       |
+| Where does validation live?                | Shape at the edge (FluentValidation); invariants in the domain; authorization in application.                                                                      |
+| How do you prevent double booking?         | Pre-check is advisory; optimistic concurrency (`rowversion`) or a DB exclusion constraint is the guarantee; map conflict to a domain error.                        |
+| How do you test each layer?                | Domain unit; handler unit with substituted ports; integration with Testcontainers; architecture tests enforce the dependency rule.                                 |
+| When would you _not_ use DDD/CA?           | Simple CRUD, no invariants, small team — the template's todo domain is the example; the article says skip tactical DDD there.                                      |
 
 ### Five traps to avoid
 
