@@ -22,7 +22,7 @@ Architecture and conventions:
 - Application uses repositories + `IUnitOfWork` for writes and `ISqlConnectionFactory` + Dapper for reads; no `using Bookify.Infrastructure.*`.
 - Handlers are `internal sealed` and correctly named; validators internal and correctly named; no manual handler/validator registration in the target state.
 - **No new MediatR usage.** Flag `MediatR`, `IRequest`, `IRequestHandler`, `INotification`, `INotificationHandler`, `ISender`, `IPublisher`, `IPipelineBehavior`, or `AddMediatR` as a finding; target is project-owned handlers, Scrutor decorators, and direct handler resolution.
-- Expected failures return `Result`/`Result<T>`; no exceptions for control flow; error codes follow `{FeatureSingular}.{Reason}`.
+- Expected failures return `Result`/`Result<T>`; no exceptions for control flow; error codes follow `{FeatureSingular}.{Reason}`. If `/migrate-to-union-results` has landed, flag class-era `Result.Success`/`Failure`/`IsFailure`/`.Error` and require success/`Error`/`null` switch arms.
 - Commands validate shape in FluentValidation; business rules live in the Domain.
 - User-owned data is filtered/checked through `IUserContext`.
 - Domain events are raised in the Domain and dispatched through the outbox (`IDomainEventsDispatcher` in the target state, `IPublisher` only while the migration is pending); handlers do not publish directly.

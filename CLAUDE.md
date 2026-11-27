@@ -10,10 +10,10 @@ Bookify is a DDD + Clean Architecture reference application for apartment bookin
 
 ## Architecture (dependencies point inward)
 
-- **Bookify.Domain** — entities (private parameterless ctor for EF, private setters, static factories), value objects, `Result`/`Error`, domain events (`IDomainEvent`; target is a plain marker, currently `: INotification` until `/migrate-off-mediatr`), repository interfaces. No EF Core, Application, Infrastructure, or Api types. `MediatR.Contracts` is transitional only; do not add it to new projects.
+- **Bookify.Domain** — entities (private parameterless ctor for EF, private setters, static factories), value objects, `Result`/`Error`, domain events (`IDomainEvent`; target is a plain marker, currently `: INotification` until `/migrate-off-mediatr`), repository interfaces. `Result` is a class today; `/migrate-to-union-results` replaces it with a C# 15 union once the TFM is `net11.0`. No EF Core, Application, Infrastructure, or Api types. `MediatR.Contracts` is transitional only; do not add it to new projects.
 - **Bookify.Application** — one folder per use case under `{Feature}/{UseCase}/`: command/query, handler, validator (when input needs shape checks), response DTO, domain-event handler. Project-owned `ICommand`/`IQuery` + `ICommandHandler`/`IQueryHandler`. **Target: no MediatR** (see `/migrate-off-mediatr`); until the migration lands the shared interfaces still derive from MediatR — do not add new MediatR types. Writes use repositories + `IUnitOfWork`; reads use Dapper via `ISqlConnectionFactory`. References Domain only.
 - **Bookify.Infrastructure** — EF Core + PostgreSQL (snake_case), `IEntityTypeConfiguration` classes, repositories, Dapper connection factory, Redis cache, Keycloak auth, Quartz outbox, migrations. References Application.
-- **Bookify.Api** — thin MVC controllers (`ISender`), request records, API versioning, permission attributes, exception middleware, Swagger, health checks. References Application + Infrastructure.
+- **Bookify.Api** — thin MVC controllers (handler interfaces directly; `ISender` only in the transitional MediatR state), request records, API versioning, permission attributes, exception middleware, Swagger, health checks. References Application + Infrastructure.
 
 `test/Bookify.ArchitectureTests` enforces layer dependencies, handler/validator naming and non-public visibility, domain-event sealing/suffix, and private parameterless entity constructors.
 
@@ -22,11 +22,11 @@ Bookify is a DDD + Clean Architecture reference application for apartment bookin
 - **CQRS via project-owned handlers.** Handlers are `internal sealed`, named `{UseCase}CommandHandler` / `{UseCase}QueryHandler`. Target registration is Scrutor scanning plus validation/logging decorators (see `/migrate-off-mediatr`); until that lands, registration stays in `Application/DependencyInjection`. Never add MediatR types or packages to new code.
 - **Commands** change state: load through a repository, put business rules in the Domain, call `IUnitOfWork.SaveChangesAsync`, and return `Result`/`Result<T>`. Expected failures use a `{Feature}Errors` value; never throw for them.
 - **Queries** are reads: Dapper + `ISqlConnectionFactory`, parameterized SQL, snake_case columns aliased to PascalCase DTO properties. Filter user-owned data by `IUserContext.UserId` (or `IdentityId` when the query is identity-based).
-- **Validation.** Commands with user-supplied shape get an internal `{Command}Validator : AbstractValidator<T>`; `ValidationBehavior` throws `ValidationException`, which the API middleware maps to 400 ProblemDetails. Do not re-check input shape in handlers; domain invariants still belong in the Domain.
+- **Validation.** Commands with user-supplied shape get an internal `{Command}Validator : AbstractValidator<T>`; `ValidationBehavior` (or the validation decorator after the migration) throws `ValidationException`, which the API middleware maps to 400 ProblemDetails. Do not re-check input shape in handlers; domain invariants still belong in the Domain.
 - **Domain events are asynchronous.** `ApplicationDbContext.SaveChangesAsync` writes them to `outbox_messages`; the Quartz `ProcessOutboxMessagesJob` dispatches them — through the project-owned `IDomainEventsDispatcher` after the MediatR migration, or MediatR's `IPublisher` in the transitional state. Raise events in the Domain; do not publish directly from a handler.
 - **Time.** Inject `IDateTimeProvider` in Application/Infrastructure; Domain methods accept `DateTime utcNow`. No `DateTime.UtcNow`/`DateTime.Now` in Domain or Application.
-- **Caching.** Cached reads implement `ICachedQuery<T>` (`CacheKey`, `Expiration`); `QueryCachingBehavior` handles the read. Any command that mutates cached data must call `ICacheService.RemoveAsync` for the same key(s).
-- **Controllers.** `[ApiController]`, `[ApiVersion(ApiVersions.V1)]`, route `api/v{version:apiVersion}/{feature}`, class-level `[Authorize]` or `[AllowAnonymous]`; translate results explicitly (`Ok(result.Value)`, `NotFound()`, `BadRequest(result.Error)`, `CreatedAtAction`, `Unauthorized`). No business logic.
+- **Caching.** Cached reads implement `ICachedQuery<T>` (`CacheKey`, `Expiration`); `QueryCachingBehavior` (or `QueryCachingDecorator` after the migration) handles the read. Any command that mutates cached data must call `ICacheService.RemoveAsync` for the same key(s). Known gap: `ConfirmBooking`/`CancelBooking` do not invalidate `GetBooking`; fix it when touching those slices.
+- **Controllers.** `[ApiController]`, `[ApiVersion(ApiVersions.V1)]`, route `api/v{version:apiVersion}/{feature}`, class-level `[Authorize]` or `[AllowAnonymous]` (Users uses per-action attributes); translate results explicitly (`Ok(result.Value)`, `NotFound()`, `BadRequest(result.Error)`, `CreatedAtAction`, `Unauthorized`). No business logic.
 - **Authorization.** `[HasPermission(Permissions.X)]` with a constant in `Controllers/Permissions.cs`; roles live in `Roles.cs`.
 - **Persistence.** Configurations auto-apply from `Infrastructure/Configurations`; `UseSnakeCaseNamingConvention()`; entities hold FK ids and owned value objects, not navigation collections. Migrations live in `Infrastructure/Migrations`.
 
@@ -55,6 +55,7 @@ docker compose up -d             # PostgreSQL, Keycloak, Redis, Seq
 - Never use `DateTime.UtcNow` outside `Infrastructure/Clock`.
 - Never add `LangVersion=preview` or preview features.
 - **MediatR is not free.** Do not add MediatR packages or types; migrate existing usage with `/migrate-off-mediatr`.
+- **Union results are C# 15 only.** Do not add `union` syntax before `/upgrade-dotnet`; after `/migrate-to-union-results`, do not reintroduce the class-era `Result.Success`/`Result.Failure`/`IsFailure`/`Error` APIs.
 - New repositories are the only DI change a feature normally needs: register them in `Infrastructure/DependencyInjection.AddPersistence`.
 
 ## Skills
@@ -70,6 +71,7 @@ docker compose up -d             # PostgreSQL, Keycloak, Redis, Seq
 | `/csharp-standards` | C# 12–15 catalog and Bookify idioms (load before writing C#) |
 | `/migrate-off-mediatr` | Replace MediatR with project-owned handlers, Scrutor decorators, and a domain-event dispatcher |
 | `/upgrade-dotnet` | Upgrade the SDK, target frameworks, packages, and Docker images |
+| `/migrate-to-union-results` | Replace `Result`/`Result<T>` with C# 15 union types after the .NET 11 upgrade |
 
 Agents: `dotnet-reviewer` (read-only review), `dotnet-check-runner` (build/test output isolation), `legacy-csharp-scanner` (modernization scan).
 

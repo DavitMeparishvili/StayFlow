@@ -39,11 +39,11 @@ Use the version actually installed. `latestFeature` keeps patch/feature-band upd
 
 ## 2. Update every target
 
-Change `TargetFramework` in all eight projects (`src/Bookify.Domain`, `Bookify.Application`, `Bookify.Infrastructure`, `Bookify.Api`; the five test projects). Do not leave one project behind — the build fails or silently multi-targets.
+Change `TargetFramework` in all nine projects (`src/Bookify.Domain`, `Bookify.Application`, `Bookify.Infrastructure`, `Bookify.Api`; the five test projects). Do not leave one project behind — the build fails or silently multi-targets.
 
 ## 3. Inventory package drift
 
-The solution includes `docker-compose.dcproj`, which makes solution-level restore/`dotnet list` fail with `NU1105: Invalid target framework ''`. Run the audit per project:
+The solution includes `docker-compose.dcproj`. Solution-level `dotnet list Bookify.sln package --outdated` fails with `NU1105: Invalid target framework ''`; solution-level restore/build may work, but fall back per project if it does not. Run the audit per project:
 
 ```bash
 for p in $(find src test -name '*.csproj'); do

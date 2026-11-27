@@ -54,7 +54,7 @@ Official: https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-14
 | Feature | Example | Notes |
 |---|---|---|
 | Collection expression arguments | `[with(capacity: 4), .. items]`<br>`[with(StringComparer.OrdinalIgnoreCase), ...]` | Configure the constructed collection. |
-| Union types | `public union Pet(Cat, Dog, Bird);` | Exhaustive `switch`; no implicit conversions. |
+| Union types | `public union Pet(Cat, Dog, Bird);` | Implicit conversion from each case; exhaustive `switch`. |
 | Closed hierarchies | `public closed record class State;` | Exhaustive `switch` over permitted subtypes. |
 | Extension indexers | `extension(IEnumerable<int> s) { public int this[int i] => s.ElementAt(i); }` | Indexer support in extension blocks. |
 | Labeled `break`/`continue` | `continue outer;` / `break outer;` | Jump to an outer loop label. |
@@ -62,6 +62,37 @@ Official: https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-14
 | Memory safety | `unsafe` expressions, `safe`, pointer relaxations | **Preview only — forbidden in this repo.** |
 
 Official: https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-15
+
+### Union results (Bookify target)
+
+Generic unions work, including the `Result` shape:
+
+```csharp
+public record Error(string Code, string Name);
+
+public readonly record struct Success
+{
+    public static Success Value => default;
+}
+
+public union Result(Success, Error);
+public union Result<T>(T, Error);
+```
+
+Verified on SDK 11.0.100:
+
+- Generated unions are **structs** storing `object?`; value-type cases box.
+- `default(Result<T>)` contains null — add a `null` arm to every boundary `switch`.
+- `Result<Error>` is **CS0457** (the success and error cases are the same type); `Result<object>` overlaps the `Error` case. Avoid success types that are `Error` or a base of it.
+- System.Text.Json serializes a union as its contents, but deserializing a multi-object-case union throws `JsonException: ... ambiguous ...` without a custom classifier. Cache a `CachedSuccess<T>` envelope instead.
+- Unions do not add `Map`/`Bind`/`IsSuccess`; computed members/methods in the union body are allowed (`public bool IsSuccess => this is T;` compiles).
+
+Full design, handler/controller/test patterns, caching, and migration: `/migrate-to-union-results` and its `references/union-result-cookbook.md`.
+
+References:
+- https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/union
+- https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/proposals/csharp-15.0/unions
+- https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/tutorials/unions
 
 ## Applying a feature
 

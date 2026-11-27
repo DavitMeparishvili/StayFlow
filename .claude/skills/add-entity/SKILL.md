@@ -6,7 +6,9 @@ argument-hint: <entity description, e.g. "Review with a rating and comment" or "
 
 # Add a Domain Entity
 
-Wire the entity through every layer, following the existing `Booking`, `Review`, and `Apartment` slices.
+Wire the entity through every layer, following the existing `Booking`, `Review`, and `User` slices. `Apartment` is the exception: it has a public constructor for seeding and no factory.
+
+Post-union (`/migrate-to-union-results`): `Result<T>` is a union; factories return the error or value directly (`return ReviewErrors.NotEligible;`, `return review;`). The `Result.Failure` examples below are class-era.
 
 ## Workflow
 
@@ -123,7 +125,7 @@ public sealed class Review : Entity
 
 Entity rules:
 
-- `sealed class` inheriting `Entity`; private parameterless constructor for EF (architecture tests enforce it); private setters; static factory for creation.
+- `sealed class` inheriting `Entity`; private parameterless constructor for EF (architecture tests enforce it); private setters; static factory for creation. `Apartment` is the seeded exception (public constructor, no factory); do not copy it for a new aggregate.
 - Raise domain events inside the factory or state-changing method. `Entity` gives you `RaiseDomainEvent` and `GetDomainEvents`.
 - Name timestamps `{Verb}OnUtc` and pass the clock value in from Application (`IDateTimeProvider.UtcNow`). Never call `DateTime.UtcNow` in the Domain.
 - No EF Core, Infrastructure, or Application types in the Domain.
@@ -144,7 +146,7 @@ public static class ReviewErrors
 }
 ```
 
-Codes are `"{FeatureSingular}.{Reason}"`. Use `static readonly` for singletons and a static factory when the message needs an id.
+Codes are `"{FeatureSingular}.{Reason}"`. Use `static readonly` for singletons and a static factory when the message needs an id. The existing catalogs contain copy/paste bugs (`Booking.Found`, `User.Found`, and a duplicate `Booking.NotReserved` on `NotConfirmed`); use the correct `*.NotFound` / `*.NotConfirmed` codes in new code and do not copy those defects.
 
 ## Domain event
 

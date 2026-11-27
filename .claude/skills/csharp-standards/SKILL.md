@@ -71,12 +71,16 @@ Bookify is migrating to the latest .NET. This catalog covers C# 12 through C# 15
 | Feature | Use |
 |---|---|
 | Collection expression arguments | `[with(capacity: 4), ..items]`; `[with(StringComparer.OrdinalIgnoreCase), ...]` |
-| Union types | `public union Pet(Cat, Dog, Bird);` with exhaustive `switch` |
+| Union types | `public union Pet(Cat, Dog, Bird);` with exhaustive `switch`; see `/migrate-to-union-results` for `Result<T>` |
 | Closed hierarchies | `public closed record class State;` with exhaustive `switch` |
 | Extension indexers | `extension(IEnumerable<int> s) { public int this[int i] => s.ElementAt(i); }` |
 | Labeled `break`/`continue` | `continue outer;` / `break outer;` |
 | Static interface members on older runtimes | `public static double ToMeters(double cm) => cm / 100;` |
 | Memory safety (**preview**) | **Do not use** — requires `LangVersion=preview` |
+
+### Union results
+
+`public union Result(Success, Error);` and `public union Result<T>(T, Error);` are valid C# 15 (verified on SDK 11.0.100). Generated unions are structs, box value-type cases, and default to null — always add a `null` arm. They do not round-trip through System.Text.Json with multiple object case types, so caching needs a `CachedSuccess<T>` envelope. Never use `Result<Error>` (CS0457) or a success type that is a base of `Error`. Full design and migration: `/migrate-to-union-results`.
 
 ## Bookify idioms
 
@@ -118,6 +122,7 @@ Only apply a row when the target supports its minimum version.
 ## Where to look
 
 - Deep catalog: [references/csharp-12-15.md](references/csharp-12-15.md)
+- Union Result migration: `/migrate-to-union-results` (+ `references/union-result-cookbook.md`)
 - Existing slices: `src/Bookify.Application/Bookings/ReserveBooking/`, `src/Bookify.Domain/Bookings/Booking.cs`
 - Official pages:
   - https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-12

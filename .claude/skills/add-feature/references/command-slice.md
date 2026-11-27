@@ -4,6 +4,8 @@ Files go in `src/Bookify.Application/{Feature}/{UseCase}/`. Replace `{Feature}` 
 
 Target messaging style: project-owned `ICommand`/`ICommandHandler` with no MediatR base types. If `Application/Abstractions/Messaging` still derives from MediatR, run `/migrate-off-mediatr` first or keep the existing interface shape; never add new MediatR types.
 
+Post-union (`/migrate-to-union-results`): return the `Error` or value directly (`return BookingErrors.NotFound;`, `return booking.Id;`, `return Success.Value;`) and pattern-match a nested `Result` with `if (result is Error error)`. The `Result.Failure`/`Result.Success` examples below are class-era.
+
 ## Command
 
 Void command (no response body):

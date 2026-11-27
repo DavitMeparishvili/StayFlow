@@ -29,7 +29,7 @@ Expected hotspots in Bookify:
 
 ## 1. Project-owned messaging interfaces
 
-Replace the MediatR-derived interfaces in `src/Bookify.Application/Abstractions/Messaging/`. Keep the four files.
+Replace the MediatR-derived interfaces in `src/Bookify.Application/Abstractions/Messaging/`. Keep the four files. Full definitions: [references/messaging-abstractions.md](references/messaging-abstractions.md).
 
 `ICommand.cs`:
 
@@ -124,7 +124,7 @@ internal sealed class BookingReservedDomainEventHandler
 
 ## 3. Domain-event dispatcher
 
-Add `src/Bookify.Infrastructure/DomainEvents/IDomainEventsDispatcher.cs` and `DomainEventsDispatcher.cs`, copied from the reference (`src/Infrastructure/DomainEvents/`). Adapt the namespace to `Bookify.Infrastructure.DomainEvents` and use `Bookify.Domain.Abstractions.IDomainEvent`.
+Add `src/Bookify.Infrastructure/DomainEvents/IDomainEventsDispatcher.cs` and `DomainEventsDispatcher.cs`. Full implementation: [references/domain-events-dispatcher.md](references/domain-events-dispatcher.md). The namespace is `Bookify.Infrastructure.DomainEvents` and the event type is `Bookify.Domain.Abstractions.IDomainEvent`.
 
 ```csharp
 public interface IDomainEventsDispatcher
@@ -190,12 +190,13 @@ The handler interfaces are public even though the implementations are internal, 
 
 ## 6. Application registration
 
-Add `Scrutor` to `Bookify.Application.csproj`, remove `MediatR`, and replace `AddMediatR` in `Application/DependencyInjection.cs`:
+Add `Scrutor` to `Bookify.Application.csproj`, remove `MediatR`, and replace `AddMediatR` in `Application/DependencyInjection.cs`. Step 7 creates the decorator types referenced below; do that step first if you are following the code blocks in order.
 
 ```csharp
 using Bookify.Application.Abstractions.Behaviors;
 using Bookify.Application.Abstractions.Messaging;
 using Bookify.Domain.Abstractions;
+using Bookify.Domain.Bookings;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -222,6 +223,8 @@ public static class DependencyInjection
         services.Decorate(typeof(ICommandHandler<>), typeof(ValidationDecorator.CommandBaseHandler<>));
         services.Decorate(typeof(ICommandHandler<,>), typeof(ValidationDecorator.CommandHandler<,>));
 
+        services.Decorate(typeof(IQueryHandler<,>), typeof(QueryCachingDecorator<,>));
+
         services.Decorate(typeof(ICommandHandler<>), typeof(LoggingDecorator.CommandBaseHandler<>));
         services.Decorate(typeof(ICommandHandler<,>), typeof(LoggingDecorator.CommandHandler<,>));
         services.Decorate(typeof(IQueryHandler<,>), typeof(LoggingDecorator.QueryHandler<,>));
@@ -235,17 +238,17 @@ public static class DependencyInjection
 }
 ```
 
-Decorator order matters: the last `Decorate` is the outermost wrapper. Logging outside validation outside the handler is the reference order.
+Decorator order matters: the last `Decorate` is the outermost wrapper. For commands the order is logging → validation → handler; for queries it is logging → caching → handler. The `QueryCachingDecorator` keeps `GetBookingQuery` caching alive — do not drop it while removing the MediatR behavior.
 
 ## 7. Behaviors → decorators
 
-Replace the three MediatR `IPipelineBehavior` classes with decorators, using the reference structure (`src/Application/Abstractions/Behaviors/ValidationDecorator.cs`, `LoggingDecorator.cs`):
+Replace the three MediatR `IPipelineBehavior` classes with decorators. Full implementations: [references/decorators.md](references/decorators.md).
 
-- `ValidationDecorator` — resolves `IEnumerable<IValidator<TCommand>>` and runs them before the inner handler.
+- `ValidationDecorator` — resolves `IEnumerable<IValidator<TCommand>>`, runs them before the inner handler, and throws Bookify's `ValidationException` on failure.
 - `LoggingDecorator` — logs start/completion and the `Result` error with `LogContext`.
-- `QueryCachingDecorator` — port `QueryCachingBehavior`; if the query is not `ICachedQuery`, delegate; otherwise read/write `ICacheService` exactly as today.
+- `QueryCachingDecorator` — if the query is not `ICachedQuery`, delegate; otherwise read/write `ICacheService` exactly as today.
 
-Keep Bookify's existing `ValidationException` contract (400 ProblemDetails via the middleware) unless the user explicitly wants the reference's Result-based validation errors. The handler style and registration are the point; changing the HTTP contract is a separate decision.
+Keep Bookify's existing `ValidationException` contract (400 ProblemDetails via the middleware) unless the user explicitly wants the reference's Result-based validation errors. The handler style and registration are the point; changing the HTTP contract is a separate decision. Do not delete `QueryCachingBehavior.cs` until `QueryCachingDecorator` is registered and the cached `GetBookingQuery` still hits.
 
 ## 8. Tests
 
@@ -253,13 +256,20 @@ Keep Bookify's existing `ValidationException` contract (400 ProblemDetails via t
 - `BaseIntegrationTest` currently exposes `Sender`. Replace it with the scope/service provider, then resolve the handler interface explicitly:
 
 ```csharp
+using Bookify.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+
 public abstract class BaseIntegrationTest : IClassFixture<IntegrationTestWebAppFactory>
 {
     private readonly IServiceScope _scope;
 
+    protected readonly ApplicationDbContext DbContext;
+
     protected BaseIntegrationTest(IntegrationTestWebAppFactory factory)
     {
         _scope = factory.Services.CreateScope();
+
+        DbContext = _scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     }
 
     protected T GetHandler<T>() where T : notnull =>
@@ -276,15 +286,17 @@ IQueryHandler<SearchApartmentsQuery, IReadOnlyList<ApartmentResponse>> handler =
 Result<IReadOnlyList<ApartmentResponse>> result = await handler.Handle(query, default);
 ```
 
+- Existing integration call sites must be updated after the base change: `Bookings/ConfirmBookingTests.cs`, `Bookings/GetBookingTests.cs`, and `Apartments/SearchApartmentsTests.cs` (two calls). Replace `Sender.Send(x)` with the matching `GetHandler<ICommandHandler<...>>()` / `GetHandler<IQueryHandler<...>>()` call.
 - Functional tests use HTTP and need no change.
-- Architecture tests already reference `ICommandHandler<>` / `IQueryHandler<,>` and keep working.
+- Architecture tests: `test/Bookify.ArchitectureTests/Infrastructure/BaseTest.cs` uses `typeof(IBaseCommand).Assembly`. After deleting `IBaseCommand`, change it to `typeof(ICommand).Assembly` (from `Bookify.Application.Abstractions.Messaging`). The handler/validator naming tests keep working.
 
 ## 9. Remove the packages
 
 - Remove `MediatR` from `Bookify.Application.csproj`.
 - Remove `MediatR.Contracts` from `Bookify.Domain.csproj`.
 - Add `Scrutor` to `Bookify.Application.csproj`.
-- Delete `LoggingBehavior.cs`, `ValidationBehavior.cs`, `QueryCachingBehavior.cs` after the decorators are in place.
+- Delete `LoggingBehavior.cs`, `ValidationBehavior.cs`, and `QueryCachingBehavior.cs` only after the decorators are registered and verified (especially the `GetBookingQuery` cache hit).
+- Update `ArchitectureTests/Infrastructure/BaseTest.cs` as described in step 8.
 - Search again; the only allowed hits are historical docs/migrations.
 
 ## 10. Verify
@@ -301,6 +313,14 @@ dotnet test Bookify.sln        # Docker required
 - Update `CLAUDE.md`, `.claude/skills/add-feature`, `.claude/skills/add-entity`, `.claude/skills/add-tests`, and `.claude/skills/ca-review` if the migration changes any path or registration detail.
 
 ## Reference
+
+Self-contained copies in this skill:
+
+- [references/messaging-abstractions.md](references/messaging-abstractions.md)
+- [references/decorators.md](references/decorators.md)
+- [references/domain-events-dispatcher.md](references/domain-events-dispatcher.md)
+
+External reference repo (outside Bookify; use only as a model):
 
 - `file:///c:/Users/mefar/Downloads/clean-architecture/src/Application/Abstractions/Messaging/`
 - `file:///c:/Users/mefar/Downloads/clean-architecture/src/Application/DependencyInjection.cs`

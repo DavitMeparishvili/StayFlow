@@ -21,7 +21,7 @@ Review the given scope against Bookify's conventions. Report findings with `file
 - Domain has no EF Core, Application, Infrastructure, or Api dependencies. `IDomainEvent` is a plain marker after the MediatR migration; while the migration is pending, `MediatR.Contracts` (through `INotification`) is the only allowed transitional reference.
 - Application references Domain only; data access is through repository interfaces or `ISqlConnectionFactory`; no `using Bookify.Infrastructure.*`.
 - Persistence (keys, conversions, relationships, row versions) lives in `Infrastructure/Configurations`, not on entities.
-- Api controllers contain no business logic — only binding, `ISender.Send`, and result translation.
+- Api controllers contain no business logic — only binding, handler dispatch (`ICommandHandler`/`IQueryHandler` directly, or `ISender` transitional), and result translation.
 - `test/Bookify.ArchitectureTests` still passes; no test was weakened to hide a violation.
 
 ### Slice structure
@@ -36,14 +36,14 @@ Review the given scope against Bookify's conventions. Report findings with `file
 ### Error handling
 
 - Expected failures return `Result` / `Result<T>`; no exceptions for control flow and no try/catch around business rules.
-- Errors come from `{Entity}Errors` with `"{FeatureSingular}.{Reason}"` codes.
+- Errors come from `{Entity}Errors` with `"{FeatureSingular}.{Reason}"` codes. Existing `Booking.Found`, `User.Found`, and the duplicate `Booking.NotReserved` are known defects — flag new code that copies them.
 - Controllers translate explicitly; no hand-rolled ProblemDetails.
 
 ### Validation and security
 
 - Commands with user-supplied shape have a FluentValidation validator; handlers do not re-check shape.
 - Commands acting on user-owned data enforce ownership through `IUserContext` (filter or compare) and return `NotFound`/`Unauthorized` rather than leaking existence.
-- New endpoints carry `[Authorize]`, `[AllowAnonymous]`, or `[HasPermission(...)]`.
+- New endpoints carry `[Authorize]`, `[AllowAnonymous]`, or `[HasPermission(...)]`. Feature controllers use class-level `[Authorize]`; `UsersController` uses per-action attributes for register/login/me — follow the nearest pattern.
 - SQL is parameterized; no interpolation of user input.
 - No `DateTime.UtcNow`/`DateTime.Now` in Domain or Application; `IDateTimeProvider` or a `utcNow` parameter is used.
 
@@ -51,7 +51,7 @@ Review the given scope against Bookify's conventions. Report findings with `file
 
 - Aggregates raise domain events via `RaiseDomainEvent`; handlers do not publish directly.
 - The outbox dispatches through `IDomainEventsDispatcher` in the target state (MediatR `IPublisher` only while `/migrate-off-mediatr` is pending).
-- Cached queries implement `ICachedQuery<T>` with a stable key; every mutating command invalidates the affected key(s) through `ICacheService.RemoveAsync`.
+- Cached queries implement `ICachedQuery<T>` with a stable key; every mutating command must invalidate the affected key(s) through `ICacheService.RemoveAsync`. Known gap: `ConfirmBooking`/`CancelBooking` mutate `GetBooking`'s cached data without invalidating it — flag it as a defect when touching those slices.
 - `IUnitOfWork.SaveChangesAsync` is called for writes; Dapper is not used for writes.
 
 ### Persistence and migrations
@@ -74,6 +74,14 @@ Review the given scope against Bookify's conventions. Report findings with `file
 - New endpoints have integration and/or functional coverage, including 401 and error translation.
 - Domain rules/events have domain tests.
 - Test naming and Arrange/Act/Assert match the existing suites.
+
+### Union results (after `/migrate-to-union-results`)
+
+- `Result`/`Result<T>` are unions; flag class-era `Result.Success`, `Result.Failure`, `Result.Create`, `.IsFailure`, or `.Error`.
+- Every boundary `switch` has success, `Error`, and `null` arms; `default` unions hold null.
+- Controllers/tests pattern-match; no typed `.Value` access (the union's `Value` is `object?`).
+- Caching uses `CachedSuccess<T>`; the union itself is never serialized to Redis.
+- `Result<Error>` and success types that are a base of `Error` are rejected (CS0457/overlap).
 
 ### C# and analyzers
 

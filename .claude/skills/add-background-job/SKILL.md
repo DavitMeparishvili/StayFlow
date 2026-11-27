@@ -83,14 +83,14 @@ internal sealed class ExpiredBookingsJob : IJob
             new CommandDefinition(
                 sql,
                 new { _dateTimeProvider.UtcNow, _options.BatchSize },
-                context.CancellationToken));
+                cancellationToken: context.CancellationToken));
 
         _logger.LogInformation("Finished {Job}: {Deleted} rows", nameof(ExpiredBookingsJob), deleted);
     }
 }
 ```
 
-When the job should run a use case, inject `ISender` and send a command/query instead of duplicating logic. With `Quartz.Extensions.Hosting`, the Microsoft DI job factory creates a scope per execution, so scoped services (`ISender`, repositories, `ApplicationDbContext`, `IUserContext`-dependent code excepted) can be injected.
+When the job should run a use case, inject the handler interface (`ICommandHandler<T>` / `IQueryHandler<,>`; `ISender` only in the transitional MediatR state) and call `Handle` instead of duplicating logic. With `Quartz.Extensions.Hosting`, the Microsoft DI job factory creates a scope per execution, so scoped services (handlers, repositories, `ApplicationDbContext`) can be injected.
 
 ## Setup and registration
 
@@ -151,6 +151,6 @@ In `appsettings.json`:
 - Batch large deletes/updates; never load an unbounded set.
 - Log start/end and row counts; let exceptions propagate so Quartz records the failure (or catch only when the next run can recover).
 - No `BackgroundService`, `PeriodicTimer`, or `Task.Delay` loops for scheduling.
-- Prefer a use case (`ISender.Send`) over duplicating business rules inside the job.
+- Prefer a use case (handler `Handle`, or `ISender.Send` in the transitional state) over duplicating business rules inside the job.
 - Add an options section and read it through `IOptions<T>`; do not hardcode intervals.
 - Build after wiring: `dotnet build Bookify.sln`. Trigger the job manually in a test or a local run to confirm it executes.

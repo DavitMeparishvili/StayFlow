@@ -6,7 +6,7 @@ Bookify has five test projects:
 |---|---|
 | `test/Bookify.Domain.UnitTests` | Domain rules, value objects, domain events |
 | `test/Bookify.Application.UnitTests` | Handlers with mocked repositories/`IUnitOfWork`; validators |
-| `test/Bookify.Application.IntegrationTests` | `ISender` against real PostgreSQL, Redis, and Keycloak containers |
+| `test/Bookify.Application.IntegrationTests` | `GetHandler<T>()` (or `ISender` transitional) against real PostgreSQL, Redis, and Keycloak containers |
 | `test/Bookify.Api.FunctionalTests` | HTTP over `WebApplicationFactory` with the real auth flow |
 | `test/Bookify.ArchitectureTests` | Layer, naming, visibility, and entity-shape guarantees |
 
@@ -14,9 +14,11 @@ Stack: xUnit + FluentAssertions + NSubstitute. Global usings only include `Xunit
 
 Target messaging style: resolve project-owned handler interfaces directly, with no MediatR. In the transitional state (`/migrate-off-mediatr` pending), the integration base still exposes `ISender`; use it for the current slice but do not add new MediatR usage.
 
+Post-union (`/migrate-to-union-results`): replace `result.Error` / `result.IsSuccess` with `AssertSuccess` / `AssertFailure` switch helpers; `.Value` is `object?` and `.Error` does not exist on the union.
+
 ## Handler unit tests
 
-`test/Bookify.Application.UnitTests/{Feature}/{UseCase}Tests.cs`. Bookify names the class after the use case (for example `ReserveBookingTests`, `ConfirmBookingTests`), not `...HandlerTests`.
+`test/Bookify.Application.UnitTests/{Feature}/{UseCase}Tests.cs`. Bookify names the class after the use case (for example `ReserveBookingTests`), not `...HandlerTests`. Note: `ConfirmBookingTests` exists today only under `test/Bookify.Application.IntegrationTests/Bookings/`; the example below is the unit-test shape to create, not a file that already exists.
 
 ```csharp
 using Bookify.Application.Abstractions.Clock;

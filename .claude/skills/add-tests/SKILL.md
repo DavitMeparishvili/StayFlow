@@ -29,6 +29,10 @@ Bookify expects layered coverage. Read the target code first, then mirror the cl
 | `Bookify.Api.FunctionalTests` | `BaseFunctionalTest` (`HttpClient`, `GetAccessToken`) | HTTP status codes, auth, serialization |
 | `Bookify.ArchitectureTests` | `BaseTest` (assemblies) | Layer/naming/visibility guarantees |
 
+## Union results
+
+If `/migrate-to-union-results` has landed, assert through pattern matching (`AssertSuccess` / `AssertFailure` helpers in that skill), not `.Error`/`.IsSuccess`. The union's `Value` is `object?`; never use it for typed assertions.
+
 ## Naming and structure
 
 - Handler test class: `{UseCase}Tests` (Bookify style, not `...HandlerTests`).

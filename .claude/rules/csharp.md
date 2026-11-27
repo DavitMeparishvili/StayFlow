@@ -21,4 +21,5 @@ These load whenever a C# file or project file is touched.
 - Async all the way: `async`/`await`, accept and forward `CancellationToken`, never `.Result` or `.Wait()`.
 - SQL is parameterized only; never concatenate user input into a query.
 - Handlers, validators, and repository implementations are `internal` (architecture tests enforce the public ones).
+- `union` syntax is C# 15 only. Do not use it until the project targets `net11.0` (`/upgrade-dotnet`). After `/migrate-to-union-results`, return union cases directly; the class-era `Result.Success`/`Result.Failure`/`IsFailure`/`Error` APIs are gone.
 - Run `dotnet build Bookify.sln` before calling work done. Run `dotnet test Bookify.sln` when behavior changed and Docker is available.

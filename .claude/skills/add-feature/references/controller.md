@@ -4,6 +4,8 @@ One controller per feature in `src/Bookify.Api/Controllers/{Feature}/{Feature}Co
 
 **Target style:** resolve the specific `ICommandHandler<...>` / `IQueryHandler<...>` interfaces in the constructor. This mirrors the `clean-architecture` reference, which resolves the handler per endpoint. Until `/migrate-off-mediatr` lands, keep the existing `ISender` shape; never add new MediatR types.
 
+Post-union (`/migrate-to-union-results`): replace every `result.IsSuccess` / `result.IsFailure` / `result.Error` with a `switch` over the case type, `Error`, and `null`; the union has no `Error` property and its `Value` is `object?`.
+
 ## Feature controller (target)
 
 ```csharp
@@ -110,8 +112,8 @@ public sealed record ReserveBookingRequest(
 
 - Routes are lowercase and plural under `api/v{version:apiVersion}/`; no leading slash.
 - Match the existing route style (`{id}`, not `{id:guid}`) unless you are deliberately tightening a route.
-- `[Authorize]` at class level. Use `[AllowAnonymous]` on register/login actions. Use `[HasPermission(Permissions.X)]` when a permission constant exists.
-- Translate results explicitly to the endpoint's semantics; there is no global `Error`-to-status mapper. `NotFound()` for a missing read, `BadRequest(result.Error)` for a rejected command, `Unauthorized(result.Error)` for a failed login, `CreatedAtAction` when the command returns an id.
+- `[Authorize]` at class level for feature controllers (Bookings/Apartments/Reviews). `UsersController` uses per-action `[HasPermission]` / `[AllowAnonymous]`; follow that pattern for auth endpoints.
+- Translate results explicitly to the endpoint's semantics; there is no global `Error`-to-status mapper. `NotFound()` for a missing read, `BadRequest(result.Error)` for a rejected command, `Unauthorized(result.Error)` for a failed login. `Bookings` uses `CreatedAtAction` when the command returns an id; `Users` returns `Ok(result.Value)` — match the nearest controller.
 - Name the action after the use case (`CancelBooking`), not `Post` or `Update`.
 - No repositories, `DbContext`, business rules, or domain-event publishing in the controller.
 - New permission/role constants go in `Controllers/Permissions.cs` / `Controllers/Roles.cs`.

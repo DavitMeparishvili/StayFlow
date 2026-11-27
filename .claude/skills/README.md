@@ -22,6 +22,7 @@ MediatR is no longer free. The target style is the `clean-architecture` referenc
 | **csharp-standards** | `/csharp-standards` | C# 12–15 catalog and Bookify idioms; load it when writing C#. |
 | **migrate-off-mediatr** | `/migrate-off-mediatr` | Replaces MediatR with project-owned handlers, Scrutor decorators, and a domain-event dispatcher. |
 | **upgrade-dotnet** | `/upgrade-dotnet` | Upgrades the SDK, target frameworks, package families, Docker images, and workflow assumptions. |
+| **migrate-to-union-results** | `/migrate-to-union-results` | Replaces `Result`/`Result<T>` with C# 15 union types after the .NET 11 upgrade. |
 
 `bootstrap` from the reference pack is intentionally omitted: Bookify is an application, not a template to rename and strip.
 
@@ -49,11 +50,29 @@ MediatR's current licensing is not free. Do not add it to new code or new projec
 
 `.claude/rules/messaging.md` loads on the relevant paths and flags new MediatR usage as a blocker.
 
+## Union results (C# 15 / .NET 11)
+
+`/migrate-to-union-results` replaces the class with two unions:
+
+```csharp
+public union Result(Success, Error);
+public union Result<T>(T, Error);
+```
+
+Pattern matching replaces `IsSuccess`/`Value`/`Error`; a `null` arm is required because a default union holds null. Two constraints from the verified .NET 11 behavior matter:
+
+- Run `/migrate-off-mediatr` first: the MediatR behaviors constrain `where TResponse : Result`, which a struct union cannot satisfy.
+- Do not cache the union. System.Text.Json can serialize it but cannot deserialize a multi-object-case union without a custom classifier, so the caching decorator uses a `CachedSuccess<T>` envelope.
+
+`Result<Error>` is a compile error (CS0457) and `Result<object>` overlaps the error case — avoid success types that are `Error` or a base of it.
+
+Recommended order: `/upgrade-dotnet` → `/migrate-off-mediatr` → `/migrate-to-union-results`.
+
 ## Target framework
 
 The repo is migrating to the latest .NET. The workflow deliberately does not hardcode `net8.0`: every rule says to read the declared TFM and stay within it. When the migration lands, the C# catalog in `csharp-standards` already covers C# 13–15, so no skill rewrite is needed — only the project files change.
 
-Use `/upgrade-dotnet` for the migration itself. It covers the SDK pin, all eight project targets, package families (including the MediatR and FluentAssertions licensing traps), Docker images, the `docker-compose.dcproj` audit trap, migrations, tests, and the workflow files that must be updated afterward.
+Use `/upgrade-dotnet` for the migration itself. It covers the SDK pin, all nine project targets, package families (including the MediatR and FluentAssertions licensing traps), Docker images, the `docker-compose.dcproj` audit trap, migrations, tests, and the workflow files that must be updated afterward.
 
 Only `.claude/rules/csharp.md` and `.claude/rules/messaging.md` use `paths` (the rules loader supports it). Skills here are selected by description or `/name`; keep their descriptions trigger-rich.
 

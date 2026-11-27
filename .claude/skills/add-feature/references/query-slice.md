@@ -2,6 +2,8 @@
 
 Files go in `src/Bookify.Application/{Feature}/{UseCase}/`. Queries are reads: no validator, no domain events, no `SaveChangesAsync`.
 
+Post-union (`/migrate-to-union-results`): return the DTO or `{Entity}Errors.NotFound` directly; the `Result.Failure<T>` examples below are class-era.
+
 ## Query
 
 ```csharp
@@ -152,3 +154,4 @@ await _cacheService.RemoveAsync($"bookings-{booking.Id}", cancellationToken);
 ```
 
 - If the key cannot be enumerated, do not cache the query.
+- Known gap: `ConfirmBooking`/`CancelBooking` mutate `GetBooking`'s cached data without invalidating it. Add the missing `RemoveAsync` when you touch those slices; do not copy the gap.
